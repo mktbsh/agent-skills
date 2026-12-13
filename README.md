@@ -28,6 +28,16 @@ Amazon流 Working Backwards（PR/FAQ）を起点に、アイデア→PRFAQ→仕
 - Phase 2 仕様書: スコープ、ユーザーストーリーと受入条件、必要に応じた周辺ドキュメント（OpenAPI、ADR ほか）
 - Phase 3 実装計画: トレーサーバレット起点のチケット分解とブロック関係
 
+### [deepen](./skills/deepen/)
+
+Find deepening opportunities in a codebase, show them as a visual report, then design the one you pick. Explicit invocation only (`/deepen`). Works with the [pstack](https://github.com/michael-denyer/pstack-claude) skills (`arena`, `architect`, `interrogate`) and the `grilling` skill from [mattpocock/skills](https://github.com/mattpocock/skills).
+
+**Covers:**
+- Architecture vocabulary: module, interface, depth, seam, adapter, leverage, locality
+- Hot-spot scoping from git history and the deletion test
+- Report JSON validated by `scripts/render.py` and rendered into a standalone HTML viewer with Mermaid before/after diagrams
+- Domain records: `CONTEXT.md` terms and ADRs with front matter
+
 ## Installation
 
 ```sh

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deepening candidates</title>
+<style>
+  :root {
+    --bg: #f7f6f3; --surface: #ffffff; --text: #1c1b19; --muted: #6b6862; --line: #e2dfd8;
+    --strong: #0f7b5f; --explore: #a15c00; --speculative: #5f6672; --warn-bg: #fff4e0; --warn-line: #e8b35c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --surface: #201f1c; --text: #ecebe7; --muted: #a3a09a; --line: #34322e;
+      --strong: #4cc59c; --explore: #e7a34a; --speculative: #9aa1ad; --warn-bg: #3a2c12; --warn-line: #9c7128;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 system-ui, -apple-system, "Hiragino Sans", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 16px 80px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .top { margin: 28px 0; padding: 18px 20px; border: 2px solid var(--strong); border-radius: 10px; background: var(--surface); }
+  .top h2 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .top a { color: var(--text); font-weight: 600; font-size: 18px; }
+  article { margin: 0 0 28px; padding: 22px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  article h3 { margin: 0 0 10px; font-size: 19px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .badge.strong { color: var(--strong); border-color: var(--strong); }
+  .badge.worth-exploring { color: var(--explore); border-color: var(--explore); }
+  .badge.speculative { color: var(--speculative); border-color: var(--speculative); }
+  .files { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); margin: 0 0 14px; padding: 0; list-style: none; overflow-wrap: anywhere; }
+  .diagrams { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  @media (max-width: 720px) { .diagrams { grid-template-columns: 1fr; } }
+  figure { margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+  figcaption { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 6px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+  dt { color: var(--muted); font-size: 13px; }
+  dd { margin: 0; }
+  dd ul { margin: 0; padding-left: 18px; }
+  .adr { margin-top: 12px; padding: 8px 12px; border-left: 3px solid var(--warn-line); background: var(--warn-bg); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="repo"></h1>
+    <div class="meta" id="meta"></div>
+  </header>
+  <section class="top" id="top"></section>
+  <section id="candidates"></section>
+</main>
+<script id="report" type="application/json">/*REPORT_JSON*/</script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+
+  const report = JSON.parse(document.getElementById("report").textContent);
+  const strengthLabel = { "strong": "Strong", "worth-exploring": "Worth exploring", "speculative": "Speculative" };
+
+  const el = (tag, props = {}, children = []) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+
+  document.title = `Deepening candidates: ${report.repo}`;
+  document.getElementById("repo").textContent = report.repo;
+  document.getElementById("meta").textContent = `${report.date} · ${report.scope}`;
+
+  const top = report.candidates.find((c) => c.id === report.top.id);
+  document.getElementById("top").append(
+    el("h2", { textContent: "Top recommendation" }),
+    el("a", { href: `#${top.id}`, textContent: top.title }),
+    el("p", { textContent: report.top.why }),
+  );
+
+  const diagram = (caption, source) =>
+    el("figure", {}, [el("figcaption", { textContent: caption }), el("pre", { className: "mermaid", textContent: source })]);
+
+  const row = (term, value) => [el("dt", { textContent: term }), el("dd", {}, [value])];
+
+  document.getElementById("candidates").append(...report.candidates.map((c) => el("article", { id: c.id }, [
+    el("h3", { textContent: c.title }),
+    el("div", { className: "badges" }, [
+      el("span", { className: `badge ${c.strength}`, textContent: strengthLabel[c.strength] }),
+      el("span", { className: "badge", textContent: c.dependency }),
+    ]),
+    el("ul", { className: "files" }, c.files.map((f) => el("li", { textContent: f }))),
+    el("div", { className: "diagrams" }, [diagram("Before", c.before), diagram("After", c.after)]),
+    el("dl", {}, [
+      ...row("Problem", c.problem),
+      ...row("Solution", c.solution),
+      ...row("Wins", el("ul", {}, c.wins.map((w) => el("li", { textContent: w })))),
+    ]),
+    ...(c.adr ? [el("div", { className: "adr", textContent: c.adr })] : []),
+  ])));
+
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "strict" });
+  // mermaid.run() renders diagrams concurrently and node ids collide across diagrams that share node names.
+  const blocks = [...document.querySelectorAll("pre.mermaid")];
+  for (const [i, pre] of blocks.entries()) {
+    const { svg } = await mermaid.render(`diagram-${i}`, pre.textContent);
+    pre.innerHTML = svg;
+  }
+</script>
+</body>
+</html>
