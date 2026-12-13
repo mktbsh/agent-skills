@@ -32,6 +32,8 @@ Report friction, not a checklist pass:
 
 Apply the deletion test to every suspect. Keep a candidate only when deleting the module would concentrate complexity rather than move it. Do not propose interfaces yet.
 
+No candidate survives: skip the report, tell the user what you checked and why nothing qualifies, and offer to widen the scope. Unused code is cleanup, not deepening.
+
 ## 3. Report
 
 Write the candidates to `.context/deepen/<YYYYMMDD-HHMM>.json` in the worktree, in the shape [report/REPORT.md](report/REPORT.md) defines. Then run:
