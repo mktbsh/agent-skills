@@ -16,7 +16,7 @@ Read [VOCABULARY.md](VOCABULARY.md) before step 2. Use its architecture terms an
 - Otherwise find the hot spots. Deepening pays back through future changes, so weight recently changed areas:
   `git log --since="6 months ago" --name-only --format= | sort | uniq -c | sort -rn | head -40`
   No clear hot spot: widen the window.
-- Read `CONTEXT.md` (or `CONTEXT-MAP.md` and the per-context files) and the ADRs under `docs/adr/` that touch the scope. Check `ahq tasks` and `ahq wiki` for earlier architecture work on this repo. Do not re-propose what an ADR or earlier decision already rejected.
+- Read `CONTEXT.md` (or `CONTEXT-MAP.md` and the per-context files) and the ADRs under `docs/adr/` that touch the scope. Check earlier architecture work on this repo: past reports under `.context/deepen/`, design docs under `docs/`, and any task tracker or wiki the user has made available (issues, project notes). Skip sources that do not exist. Do not re-propose what an ADR or earlier decision already rejected.
 
 ## 2. Explore
 
@@ -62,4 +62,4 @@ Record decisions as they settle, per [DOMAIN.md](DOMAIN.md):
 
 ## 5. Hand off
 
-End with the chosen design and the `CONTEXT.md` and ADR changes you made. Implementation is separate work. It needs the user's go-ahead and runs through poteto-mode's Refactoring playbook. Offer an `ahq tasks` entry for candidates kept for later, and create it only when the user agrees. The JSON and HTML stay in `.context/`.
+End with the chosen design and the `CONTEXT.md` and ADR changes you made. Implementation is separate work. It needs the user's go-ahead and runs through poteto-mode's Refactoring playbook. Offer to record candidates kept for later wherever the user tracks work (an issue, a task list, a note in `docs/`), and create it only when the user agrees and names the place. The JSON and HTML stay in `.context/`.
