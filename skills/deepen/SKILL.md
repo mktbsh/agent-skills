@@ -1,6 +1,6 @@
 ---
 name: deepen
-description: Find deepening opportunities in a codebase (shallow modules, leaky seams, code that is hard to test through its interface), show them as a visual report, then design the one the user picks. Use only when the user invokes /deepen or asks for this review by name.
+description: Derive an ideal architecture from first principles, compare it with the current system, and report worthwhile deepening opportunities. Use only when the user invokes /deepen or asks for this review by name.
 disable-model-invocation: true
 ---
 
@@ -22,7 +22,7 @@ Read [VOCABULARY.md](VOCABULARY.md) before step 2. Use its architecture terms an
 
 Spawn one `pstack:poteto-agent` with a fresh context, following poteto-mode's kickoff rules. Pass the scope, the absolute paths of VOCABULARY.md and `CONTEXT.md`, and this list. Without subagents, do it inline.
 
-Report friction, not a checklist pass:
+Trace real callers, state ownership, side effects and failure paths. Collect evidence of friction:
 
 - Understanding one concept means bouncing between many small modules.
 - An interface nearly as complex as its implementation (shallow).
@@ -30,9 +30,15 @@ Report friction, not a checklist pass:
 - Coupled modules leaking across their seam.
 - Code that is untested, or hard to test through its current interface.
 
-Apply the deletion test to every suspect. Keep a candidate only when deleting the module would concentrate complexity rather than move it. Do not propose interfaces yet.
+### Derive the ideal design
 
-No candidate survives: skip the report, tell the user what you checked and why nothing qualifies, and offer to widen the scope. Unused code is cleanup, not deepening.
+1. **First principles.** State the user outcome, invariants and observable contracts. Separate required constraints from historical choices. Check each against code, tests and decisions. Preserve active commitments.
+2. **Start from scratch.** Given those requirements, design the simplest system you would build today. Ignore development effort, migration cost and sunk work during design and ranking. Try removing a responsibility, dependency or abstraction before adding one.
+3. **Think across the system.** Trace a common operation and a failure through callers, storage and downstream consumers. Identify who owns each decision and how recovery works. Account for runtime cost, reliability, performance, security, cognitive load and long-term maintenance.
+4. **Challenge the design.** Find a concrete counterexample. Compare with keeping the current design and a simpler alternative. Apply the deletion test to existing and proposed modules. Reject changes that merely shift complexity to callers, create speculative layers or make failures harder to isolate.
+5. **Derive candidates from the gap.** Show where the ideal concentrates knowledge behind a smaller interface and which observed problem that solves. Rank by system-wide benefit and evidence. Identify compatible recommendations, prerequisites and mutually exclusive alternatives. Keep signatures for step 4.
+
+If the current design wins or no meaningful gap survives, skip the report and explain what you checked and why no change is warranted. Stop here.
 
 ## 3. Report
 
@@ -44,15 +50,15 @@ python3 <this skill's dir>/scripts/render.py <json path> --open
 
 It validates the JSON, writes a sibling `.html` from [report/viewer.html](report/viewer.html), and opens it. Fix validation errors in the JSON. Never edit the generated HTML.
 
-Give the user the absolute HTML path, the top recommendation in one line, and ask which candidate to explore. Stop until they pick.
+Give the absolute HTML path and summarize the recommended set, including dependencies and conflicts. Recommend at most one option per conflict. Accept one, several or all recommendations. Honor prior selections or delegation immediately. Otherwise ask once which to take forward.
 
-## 4. Design the chosen candidate
+## 4. Design and plan the selected changes
 
-Run the **grilling** skill over the candidate's design tree: constraints, dependency category ([VOCABULARY.md](VOCABULARY.md#dependency-categories)), what hides behind the seam, and which tests survive. Answer from the code whatever the code can answer.
+Work through the selected set together. Resolve constraints, dependency categories, hidden decisions and surviving tests from evidence. Compare plausible interfaces for locality and depth. Sketch the preferred interface, its common caller and a regression test for the failure case. Check interactions across selections.
 
-- Alternative interfaces wanted, or no clear winner: run **pstack:arena** with candidates constrained to (a) 1–3 entry points, (b) the most common caller made trivial, and (c) ports & adapters, only when a cross-seam dependency exists. Compare on depth, locality, and seam placement, then recommend one.
-- Sketch the chosen interface with **pstack:architect** before any code.
-- The design is contested: **pstack:interrogate**.
+Use **grilling** only on explicit request. Ask only about unresolved requirements, public behavior or consequential trade-offs with no clear winner. Batch independent questions with recommended answers and continue unaffected work. State assumptions for routine choices.
+
+Only now consider delivery effort. Plan a safe implementation order, migration steps where needed, verification and rollback. Explain any temporary divergence from the ideal and how to remove it.
 
 Record decisions as they settle, per [DOMAIN.md](DOMAIN.md):
 
@@ -62,4 +68,4 @@ Record decisions as they settle, per [DOMAIN.md](DOMAIN.md):
 
 ## 5. Hand off
 
-End with the chosen design and the `CONTEXT.md` and ADR changes you made. Implementation is separate work. It needs the user's go-ahead and runs through poteto-mode's Refactoring playbook. Offer to record candidates kept for later wherever the user tracks work (an issue, a task list, a note in `docs/`), and create it only when the user agrees and names the place. The JSON and HTML stay in `.context/`.
+End with the chosen design, implementation plan and the `CONTEXT.md` and ADR changes you made. Implementation is separate work. It needs the user's go-ahead and runs through poteto-mode's Refactoring playbook. Offer to record candidates kept for later wherever the user tracks work (an issue, a task list, a note in `docs/`), and create it only when the user agrees and names the place. The JSON and HTML stay in `.context/`.

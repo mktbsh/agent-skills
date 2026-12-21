@@ -40,8 +40,9 @@ def validate(report: object) -> list[str]:
             v = c.get(k)
             if not isinstance(v, list) or not v or not all(_text(x) for x in v):
                 errors.append(f"{at}.{k}: required non-empty list of strings")
-        if "adr" in c and not _text(c["adr"]):
-            errors.append(f"{at}.adr: non-empty string when present")
+        for field in ("adr", "invariant", "tradeoff"):
+            if field in c and not _text(c[field]):
+                errors.append(f"{at}.{field}: non-empty string when present")
     dupes = sorted({i for i in ids if isinstance(i, str) and ids.count(i) > 1})
     if dupes:
         errors.append(f"candidates: duplicate ids {dupes}")

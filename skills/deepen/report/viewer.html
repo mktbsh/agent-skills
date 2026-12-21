@@ -89,8 +89,10 @@
     el("ul", { className: "files" }, c.files.map((f) => el("li", { textContent: f }))),
     el("div", { className: "diagrams" }, [diagram("Before", c.before), diagram("After", c.after)]),
     el("dl", {}, [
+      ...(c.invariant ? row("Invariant", c.invariant) : []),
       ...row("Problem", c.problem),
       ...row("Solution", c.solution),
+      ...(c.tradeoff ? row("Trade-off", c.tradeoff) : []),
       ...row("Wins", el("ul", {}, c.wins.map((w) => el("li", { textContent: w })))),
     ]),
     ...(c.adr ? [el("div", { className: "adr", textContent: c.adr })] : []),
