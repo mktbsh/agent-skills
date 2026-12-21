@@ -1,4 +1,4 @@
-"""Validate a deepen report JSON and render it into a standalone HTML next to it."""
+"""Validate an evolve report JSON and render it into a standalone HTML next to it."""
 
 import argparse
 import json

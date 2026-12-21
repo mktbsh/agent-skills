@@ -1,22 +1,22 @@
 ---
-name: deepen
-description: Derive an ideal architecture from first principles, compare it with the current system, and report worthwhile deepening opportunities. Use only when the user invokes /deepen or asks for this review by name.
+name: evolve
+description: Derive an ideal architecture from first principles, compare it with the current system, and report meaningful architectural improvements. Use only when the user invokes /evolve or asks for this review by name.
 disable-model-invocation: true
 ---
 
-# Deepen
+# Evolve
 
-Turn shallow modules into deep ones: more behaviour behind a smaller interface, so change, bugs, and tests concentrate at one seam.
+Ask how you would design the system today and which changes would bring it closer to that design. Consider deep modules alongside simpler data flows, clearer ownership and eliminating unnecessary work.
 
 Read [VOCABULARY.md](VOCABULARY.md) before step 2. Use its architecture terms and the project's `CONTEXT.md` domain terms in everything you write. Say "the Order intake module", not "the OrderService" or "the order component".
 
 ## 1. Scope
 
 - The user named a module, subsystem, or pain point: take it and skip the inference.
-- Otherwise find the hot spots. Deepening pays back through future changes, so weight recently changed areas:
+- Otherwise find the hot spots. Weight recently changed areas:
   `git log --since="6 months ago" --name-only --format= | sort | uniq -c | sort -rn | head -40`
   No clear hot spot: widen the window.
-- Read `CONTEXT.md` (or `CONTEXT-MAP.md` and the per-context files) and the ADRs under `docs/adr/` that touch the scope. Check earlier architecture work on this repo: past reports under `.context/deepen/`, design docs under `docs/`, and any task tracker or wiki the user has made available (issues, project notes). Skip sources that do not exist. Do not re-propose what an ADR or earlier decision already rejected.
+- Read `CONTEXT.md` (or `CONTEXT-MAP.md` and the per-context files) and the ADRs under `docs/adr/` that touch the scope. Check earlier architecture work on this repo: past reports under `.context/evolve/`, design docs under `docs/`, and any task tracker or wiki the user has made available (issues, project notes). Skip sources that do not exist. Do not re-propose what an ADR or earlier decision already rejected.
 
 ## 2. Explore
 
@@ -24,6 +24,7 @@ Spawn one `pstack:poteto-agent` with a fresh context, following poteto-mode's ki
 
 Trace real callers, state ownership, side effects and failure paths. Collect evidence of friction:
 
+- Conflicting sources of truth, repeated work or failure recovery split across owners.
 - Understanding one concept means bouncing between many small modules.
 - An interface nearly as complex as its implementation (shallow).
 - Pure functions extracted for testability while the bugs live in how they are called (no locality).
@@ -36,13 +37,13 @@ Trace real callers, state ownership, side effects and failure paths. Collect evi
 2. **Start from scratch.** Given those requirements, design the simplest system you would build today. Ignore development effort, migration cost and sunk work during design and ranking. Try removing a responsibility, dependency or abstraction before adding one.
 3. **Think across the system.** Trace a common operation and a failure through callers, storage and downstream consumers. Identify who owns each decision and how recovery works. Account for runtime cost, reliability, performance, security, cognitive load and long-term maintenance.
 4. **Challenge the design.** Find a concrete counterexample. Compare with keeping the current design and a simpler alternative. Apply the deletion test to existing and proposed modules. Reject changes that merely shift complexity to callers, create speculative layers or make failures harder to isolate.
-5. **Derive candidates from the gap.** Show where the ideal concentrates knowledge behind a smaller interface and which observed problem that solves. Rank by system-wide benefit and evidence. Identify compatible recommendations, prerequisites and mutually exclusive alternatives. Keep signatures for step 4.
+5. **Derive candidates from the gap.** Connect each proposed change to an observed problem and a verifiable improvement in behavior, ownership or complexity. Rank by system-wide benefit and evidence. Identify compatible recommendations, prerequisites and mutually exclusive alternatives. Keep signatures for step 4.
 
 If the current design wins or no meaningful gap survives, skip the report and explain what you checked and why no change is warranted. Stop here.
 
 ## 3. Report
 
-Write the candidates to `.context/deepen/<YYYYMMDD-HHMM>.json` in the worktree, in the shape [report/REPORT.md](report/REPORT.md) defines. Then run:
+Write the candidates to `.context/evolve/<YYYYMMDD-HHMM>.json` in the worktree, in the shape [report/REPORT.md](report/REPORT.md) defines. Then run:
 
 ```sh
 python3 <this skill's dir>/scripts/render.py <json path> --open
@@ -62,7 +63,7 @@ Only now consider delivery effort. Plan a safe implementation order, migration s
 
 Record decisions as they settle, per [DOMAIN.md](DOMAIN.md):
 
-- A deepened module named after a concept missing from `CONTEXT.md`, or a term sharpened in conversation: update `CONTEXT.md` now.
+- A redesigned module named after a concept missing from `CONTEXT.md`, or a term sharpened in conversation: update `CONTEXT.md` now.
 - The user rejects a candidate for a reason a future run would need: offer an ADR so the candidate is not proposed again. Skip ephemeral reasons ("not now").
 - A design decision that meets the ADR bar: write the ADR.
 

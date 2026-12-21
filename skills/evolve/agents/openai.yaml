@@ -1,0 +1,5 @@
+interface:
+  display_name: "Evolve"
+  short_description: "Compare current and ideal architectures from first principles"
+policy:
+  allow_implicit_invocation: false

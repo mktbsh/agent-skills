@@ -30,7 +30,7 @@ Use these terms exactly. Do not substitute component, service, or unit for modul
 
 ## Dependency categories
 
-Classify a candidate's dependencies. The category decides how the deepened module is tested across its seam.
+Classify a candidate's dependencies. The category decides how you test the proposed boundary.
 
 | Category | Examples | Deepening |
 |---|---|---|
@@ -39,6 +39,6 @@ Classify a candidate's dependencies. The category decides how the deepened modul
 | `ports-and-adapters` | your own services over the network | Define a port at the seam. Production uses an HTTP, gRPC, or queue adapter; tests use an in-memory adapter. |
 | `mock` | third-party services (Stripe, Twilio) | Inject the external dependency as a port; tests use a mock adapter. |
 
-## Tests after deepening
+## Tests when deepening a module
 
 Replace, don't layer. Write tests at the deepened module's interface and delete the old tests on the shallow modules it absorbed. For what a test should assert, apply **pstack:principle-test-behavior-not-implementation**.

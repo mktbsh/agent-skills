@@ -34,7 +34,7 @@ Offer an ADR only when all three hold:
 2. Surprising without context: a reader would wonder why.
 3. A real trade-off: genuine alternatives existed.
 
-Typical subjects: architectural shape, integration between contexts, technology with lock-in, ownership and scope decisions (the explicit no's too), deliberate deviations from the obvious path, constraints invisible in the code, and non-obvious rejected alternatives, including a deepening candidate rejected for a load-bearing reason.
+Typical subjects: architectural shape, integration between contexts, technology with lock-in, ownership and scope decisions (the explicit no's too), deliberate deviations from the obvious path, constraints invisible in the code, and non-obvious rejected alternatives, including an architecture change rejected for a load-bearing reason.
 
 File: `docs/adr/NNNN-slug.md`, numbered one past the highest existing. Create `docs/adr/` lazily.
 

@@ -19,9 +19,9 @@ Best practices for writing and reviewing SolidJS code.
 - Code review checklist
 - SolidStart: routing, server functions, actions, API routes
 
-### [deepen](./skills/deepen/)
+### [evolve](./skills/evolve/)
 
-Find deepening opportunities in a codebase, show them as a visual report, then design the one you pick. Explicit invocation only (`/deepen`). Works with the [pstack](https://github.com/michael-denyer/pstack-claude) skills (`arena`, `architect`, `interrogate`) and the `grilling` skill from [mattpocock/skills](https://github.com/mattpocock/skills).
+Invoke `/evolve` to compare the current architecture with a first-principles design. Review the visual report and select one, several or all recommendations for an implementation plan. Grilling is opt-in.
 
 **Covers:**
 - Architecture vocabulary: module, interface, depth, seam, adapter, leverage, locality
