@@ -7,7 +7,7 @@ description: Apply the "Command Line Interface Guidelines" (cli-guidelines.org) 
 
 The purpose of this skill is to make any CLI you design or touch feel considered, humane, and consistent with 40+ years of UNIX convention — without being dogmatic about it. It is grounded in [cli-guidelines.org](https://clig.dev/) (Prasad, Firshman, Tashian, Parish).
 
-The full guideline (~900 lines) is bundled at `references/cli-guideline.md`. Treat that as the source of truth; the summary below is a working index so you can be useful immediately without reading the whole thing.
+The full guideline is bundled at `references/cli-guideline.md`. Treat that as the source of truth; the summary below is a working index so you can be useful immediately without reading the whole thing.
 
 ## How to use this skill
 
@@ -45,8 +45,18 @@ Lead with findings, ordered by user impact. Prefer concise review labels such as
 Design both the human path and the automation path:
 
 - Human path: safe defaults, confirmations, readable summaries, examples.
-- Automation path: explicit flags, stable machine output, `--no-input`, credentials via env/config rather than command-line secrets.
+- Automation path: explicit flags, stable machine output, `--no-input`, credentials via a file, stdin or credential store rather than flags.
 - Auditability: print IDs for state-changing operations and include them in JSON output.
+
+### Designing for AI agents and other non-interactive callers
+
+Coding agents now run CLIs as often as scripts do. This goes beyond the bundled guideline, but follows from its rules on composability and robustness:
+
+- Never block on input. Without a TTY, fail at once and name the flag that supplies the missing value.
+- Keep output bounded by default, and say when it was truncated and how to get the rest (`--limit`, `--cursor`, filters). Unbounded lists flood the caller's context.
+- Make errors actionable in one read: what failed, the offending value, the valid values or the exact command to run next. Under `--json`, include a stable error code.
+- Offer `--dry-run` for state changes, and make retries safe through idempotency.
+- Put a runnable example in each subcommand's `--help`; it is the documentation an agent will read.
 
 ### Default decisions for common ambiguities
 
@@ -61,7 +71,7 @@ These are the load-bearing ideas. Internalize them; they resolve most design dis
 
 1. **Human-first design** — CLIs are UIs for humans first, pipelines second. Don't carry forward 1970s terseness out of tradition.
 2. **Simple parts that work together** — Your tool *will* be piped, scripted, and composed. Design for it: line-based stdout, structured output on request, clean exit codes, well-behaved signals.
-3. **Consistency across programs** — Follow existing conventions (`-h/--help`, `-v/--verbose`, `-o/--output`, exit 0 on success, etc.) unless you have a strong reason not to. Consistency is worth more than local cleverness.
+3. **Consistency across programs** — Follow existing conventions (`-h/--help`, `-q/--quiet`, `-o/--output`, exit 0 on success, etc.) unless you have a strong reason not to. Consistency is worth more than local cleverness.
 4. **Saying (just) enough** — Neither silent nor firehose. Default output should tell the user what happened; `--verbose` reveals detail; `--quiet` for scripts.
 5. **Ease of discovery** — Good `--help`, helpful error messages, suggestions for typos, discoverable subcommands. Users should be able to learn the tool *through* the tool.
 6. **Conversation as the norm** — Modern CLIs are interactive dialogues (progress, prompts, confirmations, color). Use that, but always give a way to disable it (`--no-input`, `NO_COLOR`, non-TTY auto-detection).
@@ -72,26 +82,26 @@ Plus: **Chaos** — people will use your tool in ways you didn't imagine. Plan f
 
 ## Index to the full guideline (`references/cli-guideline.md`)
 
-Read the section that matches what you're working on. Line ranges are pinned to the bundled `references/cli-guideline.md`.
+Read only the section that matches what you're working on. Locate it by heading with `grep -n '^##' references/cli-guideline.md`, then read from that line to the next heading. "Robustness" appears twice: the one under Philosophy is the principle, the one under Guidelines holds the rules.
 
-| Working on… | Section (line range) |
+| Working on… | Section heading |
 |---|---|
-| Foundations — argparse lib, stdout/stderr, exit codes | **The Basics** (175–204) |
-| `-h` / `--help`, usage text, examples | **Help** (205–376) |
-| README, man pages, `--version` | **Documentation** (377–406) |
-| What to print, formatting, color, TTY detection, JSON output, progress, pagers | **Output** (407–535) |
-| Error messages, suggestions, debug output | **Errors** (536–551) |
-| Flag naming, short vs long, `--` separator, positional vs flag | **Arguments and flags** (552–636) |
-| Prompts, confirmation, destructive actions, `--no-input` | **Interactivity** (637–646) |
-| `git`-style multi-tool design, command hierarchy | **Subcommands** (647–662) |
-| Idempotency, crashes, timeouts, retries, locking | **Robustness** (663–706) |
-| Keeping the CLI stable across versions, deprecation | **Future-proofing** (707–738) |
-| Ctrl-C, SIGTERM, SIGPIPE, SIGINT semantics | **Signals and control characters** (739–754) |
-| Config file format, location (XDG), precedence order | **Configuration** (755–802) |
-| Env vars, `NO_COLOR`, `DEBUG`, `MYAPP_*` conventions | **Environment variables** (803–849) |
-| Choosing a command name, subcommand naming | **Naming** (850–867) |
-| Shipping, single binary vs package manager, updates | **Distribution** (868–875) |
-| Telemetry (if you must) | **Analytics** (876–897) |
+| Foundations — argparse lib, stdout/stderr, exit codes | **The Basics** |
+| `-h` / `--help`, usage text, examples | **Help** |
+| README, man pages, `--version` | **Documentation** |
+| What to print, formatting, color, TTY detection, JSON output, progress, pagers | **Output** |
+| Error messages, suggestions, debug output | **Errors** |
+| Flag naming, short vs long, `--` separator, positional vs flag | **Arguments and flags** |
+| Prompts, confirmation, destructive actions, `--no-input` | **Interactivity** |
+| `git`-style multi-tool design, command hierarchy | **Subcommands** |
+| Idempotency, crashes, timeouts, retries, locking | **Robustness** |
+| Keeping the CLI stable across versions, deprecation | **Future-proofing** |
+| Ctrl-C, SIGTERM, SIGPIPE, SIGINT semantics | **Signals and control characters** |
+| Config file format, location (XDG), precedence order | **Configuration** |
+| Env vars, `NO_COLOR`, `DEBUG`, `MYAPP_*` conventions | **Environment variables** |
+| Choosing a command name, subcommand naming | **Naming** |
+| Shipping, single binary vs package manager, updates | **Distribution** |
+| Telemetry (if you must) | **Analytics** |
 
 If the user's question spans multiple sections (common for "design a new CLI from scratch"), start with **The Basics**, then **Arguments and flags**, then **Help**, then **Output**.
 
@@ -107,8 +117,10 @@ Use these as defaults; deviate only with reason.
 - Detect TTY: disable color/progress/prompts when not a TTY, or when `NO_COLOR` is set.
 - Offer `--json` (or equivalent) for machine-readable output once a human format exists.
 - Short flags `-x` for common options, long flags `--extended` for everything. Don't invent weird long-flag punctuation.
-- Confirm destructive actions; provide `--force` / `-f` to skip.
-- Config precedence: flags > env vars > project config > user config > defaults.
+- Confirm destructive actions; accept `--yes` / `-y` to skip the prompt (see "Default decisions" for `--force`).
+- Config precedence: flags > env vars > project config > user config > system config > defaults.
+- `-v` is ambiguous (verbose or version). Pick one, document it, and always offer the long form.
+- Never take secrets from flags or env vars: both leak (process list, shell history, logs). Use a file (`--password-file`), stdin, or a credential store.
 - Name env vars `MYAPP_FOO`. Respect standards: `NO_COLOR`, `DEBUG`, `XDG_CONFIG_HOME`.
 - Error messages: what happened, why, what to try next. No stack traces by default (show with `--debug`).
 - Keep startup fast; show feedback within ~100ms or use a progress indicator.

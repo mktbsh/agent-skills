@@ -20,7 +20,17 @@ Read [VOCABULARY.md](VOCABULARY.md) before step 2. Use its architecture terms an
 
 ## 2. Explore
 
-Spawn one `pstack:poteto-agent` with a fresh context, following poteto-mode's kickoff rules. Pass the scope, the absolute paths of VOCABULARY.md and `CONTEXT.md`, and this list. Without subagents, do it inline.
+### Gather evidence
+
+If the host provides subagents, delegate this part to one general-purpose subagent with a fresh context, so that file contents stay out of yours. Otherwise do it inline. The subagent sees none of this conversation, so its brief must stand alone:
+
+- **Goal**: the question the review answers, and why this scope was picked.
+- **Inputs**: the scope, the absolute paths of the repository, VOCABULARY.md and `CONTEXT.md`, and the ADRs and earlier decisions that apply.
+- **Task**: the tracing instruction and the friction list below, copied in full.
+- **Limits**: read-only. Report what the code does; leave the redesign to you.
+- **Return**: one entry per finding with `path:line`, the observed behavior and its consequence. List separately what was checked and found sound, and what could not be verified.
+
+Before relying on a finding, open the cited lines yourself. A wrong premise here invalidates every candidate built on it.
 
 Trace real callers, state ownership, side effects and failure paths. Collect evidence of friction:
 
@@ -57,7 +67,7 @@ Give the absolute HTML path and summarize the recommended set, including depende
 
 Work through the selected set together. Resolve constraints, dependency categories, hidden decisions and surviving tests from evidence. Compare plausible interfaces for locality and depth. Sketch the preferred interface, its common caller and a regression test for the failure case. Check interactions across selections.
 
-Use **grilling** only on explicit request. Ask only about unresolved requirements, public behavior or consequential trade-offs with no clear winner. Batch independent questions with recommended answers and continue unaffected work. State assumptions for routine choices.
+Question the user at length only when they ask to be grilled: then take one decision at a time, each with a recommended answer and the scenario that would break it, until no open branch remains. By default, ask only about unresolved requirements, public behavior or consequential trade-offs with no clear winner. Batch independent questions with recommended answers and continue unaffected work. State assumptions for routine choices.
 
 Only now consider delivery effort. Plan a safe implementation order, migration steps where needed, verification and rollback. Explain any temporary divergence from the ideal and how to remove it.
 
@@ -69,4 +79,12 @@ Record decisions as they settle, per [DOMAIN.md](DOMAIN.md):
 
 ## 5. Hand off
 
-End with the chosen design, implementation plan and the `CONTEXT.md` and ADR changes you made. Implementation is separate work. It needs the user's go-ahead and runs through poteto-mode's Refactoring playbook. Offer to record candidates kept for later wherever the user tracks work (an issue, a task list, a note in `docs/`), and create it only when the user agrees and names the place. The JSON and HTML stay in `.context/`.
+End with the chosen design, implementation plan and the `CONTEXT.md` and ADR changes you made. Implementation is separate work. It needs the user's go-ahead. Write the plan so that whoever implements it can follow these rules without further context:
+
+1. Pin the current observable behavior with passing tests at the interface that survives, before moving code. Where none exist, add them first.
+2. Move in small steps. Each step leaves the build and tests green and can be reverted alone.
+3. Keep structural changes and behavior changes in separate commits.
+4. Migrate every caller, then delete the old path. Do not leave both in place.
+5. Finish by running the full test suite and comparing the result with the improvement the candidate promised.
+
+Offer to record candidates kept for later wherever the user tracks work (an issue, a task list, a note in `docs/`), and create it only when the user agrees and names the place. The JSON and HTML stay in `.context/`.

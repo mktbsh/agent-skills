@@ -6,18 +6,14 @@ A collection of agent skills for AI coding assistants.
 
 ### [solidjs-best-practices](./skills/solidjs-best-practices/)
 
-Best practices for writing and reviewing SolidJS code.
+Best practices for writing, reviewing and migrating SolidJS 2.x code. Solid 1.x is not supported.
 
 **Covers:**
-- Fine-grained reactivity mental model (vs React)
-- Signals, Memos, Effects — and their escape hatches
-- The destructuring trap (most common React→Solid mistake)
-- Control flow: `<Show>`, `<For>`, `<Index>`, `<Switch>/<Match>`, `<Dynamic>`
-- `createStore` for nested/complex state
-- `createResource` + `Suspense`/`ErrorBoundary` for async data
-- Context, composable primitives, performance patterns
-- Code review checklist
-- SolidStart: routing, server functions, actions, API routes
+- Where reads are tracked, batched writes, and split compute/apply effects
+- Async data with `<Loading>`, `<Errored>` and `isPending`; mutations with `action` and optimistic stores
+- Draft-based stores, control flow, context, DOM bindings
+- Migration table from 1.x and a review checklist
+- Full-stack apps: `@solidjs/vite-plugin` start mode, router 2, server functions and their security, forms, API routes
 
 ### [evolve](./skills/evolve/)
 
@@ -26,8 +22,25 @@ Invoke `/evolve` to compare the current architecture with a first-principles des
 **Covers:**
 - Architecture vocabulary: module, interface, depth, seam, adapter, leverage, locality
 - Hot-spot scoping from git history and the deletion test
-- Report JSON validated by `scripts/render.py` and rendered into a standalone HTML viewer with Mermaid before/after diagrams
+- Report JSON validated by `scripts/render.py` and rendered into an HTML viewer with Mermaid before/after diagrams (diagrams load from a CDN; offline, their source is shown)
 - Domain records: `CONTEXT.md` terms and ADRs with front matter
+- No dependency on other skills or plugins
+
+### [cli-design-guideline](./skills/cli-design-guideline/)
+
+Applies the [Command Line Interface Guidelines](https://clig.dev/) when designing or reviewing a CLI, with additions for AI agents and other non-interactive callers.
+
+### [japanese-tech-writing](./skills/japanese-tech-writing/)
+
+日本語の技術文書・書籍原稿の文章規範。整形、論証の構成と厳密さ、LLM っぽい表現の禁止を定める。
+
+### [cognitive-rhythm-writing](./skills/cognitive-rhythm-writing/)
+
+説明的な文章に緩急を設計するための規範。`japanese-tech-writing` との併用を推奨する。
+
+### [personality-analyzer](./skills/personality-analyzer/)
+
+チャット内のユーザー発言から HEXACO・MBTI の推定とポケモン選出を行い、YAML で出力する。
 
 ## Installation
 
@@ -44,3 +57,5 @@ npx skills add mktbsh/agent-skills/skills/solidjs-best-practices
 ## License
 
 MIT
+
+`skills/cli-design-guideline/references/cli-guideline.md` is a modified copy of the [Command Line Interface Guidelines](https://github.com/cli-guidelines/cli-guidelines), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

@@ -30,7 +30,7 @@ Use these terms exactly. Do not substitute component, service, or unit for modul
 
 ## Dependency categories
 
-Classify a candidate's dependencies. The category decides how you test the proposed boundary.
+Classify a candidate's dependencies. The category decides how you test across the proposed seam.
 
 | Category | Examples | Deepening |
 |---|---|---|
@@ -41,4 +41,9 @@ Classify a candidate's dependencies. The category decides how you test the propo
 
 ## Tests when deepening a module
 
-Replace, don't layer. Write tests at the deepened module's interface and delete the old tests on the shallow modules it absorbed. For what a test should assert, apply **pstack:principle-test-behavior-not-implementation**.
+Replace, don't layer. Write tests at the deepened module's interface and delete the old tests on the shallow modules it absorbed. Assert observable behavior, not implementation:
+
+- Assert what a caller can see: return values, errors, persisted state, messages sent to external systems.
+- Do not assert which internal function ran, in what order, or the shape of private state.
+- Replace a dependency only at a real seam. Do not mock modules you own that sit behind the interface.
+- Check: a refactor that preserves behavior must leave the test passing, and breaking the behavior must fail it.

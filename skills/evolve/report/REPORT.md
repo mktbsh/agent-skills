@@ -34,9 +34,9 @@
 | `dependency` | `in-process`, `local-substitutable`, `ports-and-adapters`, or `mock` (see VOCABULARY.md) |
 | `id` | lowercase slug, unique; `top.id` must name one |
 | `problem`, `solution` | one sentence each. `solution` says what moves where; no entry points or signatures, which step 4 designs |
-| `invariant`, `tradeoff` | Include both in new reports. State the requirement behind the design and a concrete downside or failure case with its mitigation. |
+| `invariant`, `tradeoff` | State the requirement behind the design and a concrete downside or failure case with its mitigation. |
 | `wins` | short phrases in vocabulary terms ("locality: …", "leverage: …", "interface shrinks to …"); never "cleaner" or "easier to maintain" |
 | `before`, `after` | Mermaid source. Show the current problem and how the proposed design resolves it. Mark a leak with `-.leak.->`. |
-| `adr` | optional. Only when the friction justifies reopening that ADR; say which ADR and why. |
+| `adr` | optional; every other field is required. Only when the friction justifies reopening that ADR; say which ADR and why. |
 
 Write the prose fields in the user's language. If a diagram needs a paragraph to be understood, redraw the diagram.

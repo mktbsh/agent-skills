@@ -12,7 +12,8 @@ PLACEHOLDER = "/*REPORT_JSON*/"
 STRENGTHS = {"strong", "worth-exploring", "speculative"}
 DEPENDENCIES = {"in-process", "local-substitutable", "ports-and-adapters", "mock"}
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-CANDIDATE_TEXT = ("title", "problem", "solution", "before", "after")
+CANDIDATE_TEXT = ("title", "problem", "solution", "invariant", "tradeoff", "before", "after")
+CANDIDATE_KEYS = {"id", "strength", "dependency", "files", "wins", "adr", *CANDIDATE_TEXT}
 
 
 def validate(report: object) -> list[str]:
@@ -40,9 +41,9 @@ def validate(report: object) -> list[str]:
             v = c.get(k)
             if not isinstance(v, list) or not v or not all(_text(x) for x in v):
                 errors.append(f"{at}.{k}: required non-empty list of strings")
-        for field in ("adr", "invariant", "tradeoff"):
-            if field in c and not _text(c[field]):
-                errors.append(f"{at}.{field}: non-empty string when present")
+        if "adr" in c and not _text(c["adr"]):
+            errors.append(f"{at}.adr: non-empty string when present")
+        errors += [f"{at}.{k}: unknown field" for k in sorted(c.keys() - CANDIDATE_KEYS)]
     dupes = sorted({i for i in ids if isinstance(i, str) and ids.count(i) > 1})
     if dupes:
         errors.append(f"candidates: duplicate ids {dupes}")
@@ -90,7 +91,12 @@ def main() -> int:
     tmp.replace(out)
     print(out)
     if args.open:
-        subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", str(out)], check=False)
+        opener = "open" if sys.platform == "darwin" else "xdg-open"
+        try:
+            subprocess.run([opener, str(out)], check=False)
+        except OSError as e:
+            # Headless hosts have no opener; the report itself was written.
+            print(f"could not open the report: {e}", file=sys.stderr)
     return 0
 
 
