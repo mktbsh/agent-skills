@@ -74,7 +74,7 @@
   );
 
   const diagram = (caption, source) =>
-    el("figure", {}, [el("figcaption", { textContent: caption }), el("pre", { className: "mermaid", textContent: source })]);
+    el("figure", {}, [el("figcaption", { textContent: caption }), el("pre", { className: "diagram", textContent: source })]);
 
   const row = (term, value) => [el("dt", { textContent: term }), el("dd", {}, [value])];
 
@@ -101,8 +101,10 @@
     .then((m) => m.default, () => null);
   const dark = matchMedia("(prefers-color-scheme: dark)").matches;
   mermaid?.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "strict" });
+  // Do not name the class "mermaid": the CDN build auto-renders .mermaid elements once the page has loaded, and
+  // when this import finishes after that, it starts before initialize() can turn it off and races the loop below.
   // mermaid.run() renders diagrams concurrently and node ids collide across diagrams that share node names.
-  const blocks = mermaid ? [...document.querySelectorAll("pre.mermaid")] : [];
+  const blocks = mermaid ? [...document.querySelectorAll("pre.diagram")] : [];
   for (const [i, pre] of blocks.entries()) {
     try {
       const { svg } = await mermaid.render(`diagram-${i}`, pre.textContent);
