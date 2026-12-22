@@ -53,8 +53,6 @@
 </main>
 <script id="report" type="application/json">/*REPORT_JSON*/</script>
 <script type="module">
-  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
-
   const report = JSON.parse(document.getElementById("report").textContent);
   const strengthLabel = { "strong": "Strong", "worth-exploring": "Worth exploring", "speculative": "Speculative" };
 
@@ -98,13 +96,21 @@
     ...(c.adr ? [el("div", { className: "adr", textContent: c.adr })] : []),
   ])));
 
+  // Loaded after the report is on the page: offline, the text and the Mermaid source stay readable.
+  const mermaid = await import("https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.esm.min.mjs")
+    .then((m) => m.default, () => null);
   const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-  mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "strict" });
+  mermaid?.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "strict" });
   // mermaid.run() renders diagrams concurrently and node ids collide across diagrams that share node names.
-  const blocks = [...document.querySelectorAll("pre.mermaid")];
+  const blocks = mermaid ? [...document.querySelectorAll("pre.mermaid")] : [];
   for (const [i, pre] of blocks.entries()) {
-    const { svg } = await mermaid.render(`diagram-${i}`, pre.textContent);
-    pre.innerHTML = svg;
+    try {
+      const { svg } = await mermaid.render(`diagram-${i}`, pre.textContent);
+      pre.innerHTML = svg;
+    } catch (e) {
+      // One invalid diagram must not stop the others; keep its source visible.
+      pre.after(el("div", { className: "adr", textContent: `Diagram error: ${e.message}` }));
+    }
   }
 </script>
 </body>
