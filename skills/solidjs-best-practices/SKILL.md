@@ -1,326 +1,258 @@
 ---
 name: solidjs-best-practices
-description: Best practices for writing and reviewing SolidJS code. Use this skill whenever working with SolidJS — writing components, reviewing code for reactivity bugs, debugging why props or signals aren't updating, or helping with SolidJS patterns. Trigger when users mention createSignal, createEffect, createMemo, createStore, createResource, createContext, Show, For, Switch, SolidJS, or solid-js. Also trigger when users share JSX code using these primitives, ask about converting React patterns to Solid, or ask why their component isn't updating reactively.
+description: Best practices for writing, reviewing and migrating SolidJS 2.x code (solid-js 2, @solidjs/web, @solidjs/router 2, @solidjs/vite-plugin start mode). Use whenever working with SolidJS — writing components, debugging why props or signals don't update, resolving Solid dev diagnostics such as STRICT_READ_UNTRACKED, fetching async data, or building SSR apps with server functions. Trigger on createSignal, createEffect, createMemo, createStore, createProjection, Loading, Errored, Show, For, solid-js or SolidStart, when converting React code to Solid, and when upgrading Solid 1.x code to 2.x. Supports 2.x only.
 license: MIT
 metadata:
   author: mktbsh
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
-## SolidStart
+# SolidJS 2.x Best Practices
 
-SolidStart（メタフレームワーク）を使う場合は、ルーティング・サーバー関数・アクション・APIルート等の詳細を [`references/solidstart.md`](references/solidstart.md) から読むこと。
+Solid is not React, and 2.x is not 1.x. Most wrong Solid code comes from pattern-matching on one of the two, so check any API you remember against this file before using it.
 
----
+## Before writing code
 
-# SolidJS Best Practices
+1. Check the installed version: `solid-js` in `package.json` or the lockfile. This skill covers **2.x only**. On 1.x, say so and do not apply these APIs to it; offer the migration below if the user wants to upgrade.
+2. For anything not covered here, read the documentation shipped with the installed version. It matches the code exactly, unlike memory or web search results:
+   - `node_modules/solid-js/CHEATSHEET.md`: the full public API
+   - `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md`: one repair section per diagnostic code
+3. For routing, SSR, server functions, forms or API routes, read [references/fullstack.md](references/fullstack.md).
 
-SolidJS looks like React on the surface but has a fundamentally different execution model. Getting this wrong produces subtle bugs that are hard to debug. The key insight: **component functions run exactly once** — all updates happen through fine-grained reactivity, not re-renders.
+Packages: reactivity, stores and control flow come from `solid-js`. DOM APIs (`render`, `hydrate`, `Portal`, `dynamic`) come from `@solidjs/web`. Set `"jsx": "preserve"` and `"jsxImportSource": "@solidjs/web"` in `tsconfig.json`, and use `@solidjs/vite-plugin`.
 
-## The Mental Model Shift
+## Mental model
+
+A component function runs **once**. After that, only the computations that read a changed value run again: a JSX expression, a memo, or an effect's compute function. Everything below follows from this.
 
 ```tsx
-// React: component function re-runs on every state change
-function Counter() {
-  const [count, setCount] = useState(0);
-  console.log("renders every time"); // called on every update
-  return <button onClick={() => setCount(c => c + 1)}>{count}</button>;
-}
-
-// Solid: component function runs ONCE, JSX tracks signals
 function Counter() {
   const [count, setCount] = createSignal(0);
-  console.log("runs once on mount");
-  // count() in JSX creates a live reactive binding
-  return <button onClick={() => setCount(c => c + 1)}>{count()}</button>;
+  const doubled = () => count() * 2; // a plain function is enough to derive
+  return <button onClick={() => setCount(c => c + 1)}>{doubled()}</button>;
 }
 ```
 
-This means patterns valid in React can silently break reactivity in Solid.
+## Reads: where tracking happens
 
----
+Read reactive values in JSX, a memo, an effect's compute, or an event handler. A read at the top of a component body takes a snapshot that never updates, and dev builds report `STRICT_READ_UNTRACKED`.
 
-## Signals
+```tsx
+// WRONG: destructuring and top-level reads freeze the value
+function BadCard({ title }: { title: string }) {
+  return <h2>{title}</h2>;
+}
 
-Signals are reactive primitives. Call them as functions to read; the call site becomes a reactive dependency.
+// RIGHT
+function Card(props: { title: string; price: number; qty: number }) {
+  const total = () => props.price * props.qty;
+  return <h2>{props.title}: {total()}</h2>;
+}
+```
+
+- **Pass values to components, accessors to hooks.** `<Card title={title()} />`, not `title={title}`. `useThing(() => props.id)`, not `useThing(props.id)`.
+- **Do not silence the warning with `untrack`.** The value stays stale and the only sign of it is gone. Move the read instead.
+- **Seed local editable state** with a writable derived signal: `createSignal(() => props.initial)`. It resets when the source changes.
+- **Callbacks of `<For>`, `<Show>` and `<Match>` are not tracking scopes.** Read their accessor arguments in the returned JSX, not at the top of the callback.
+- **Handlers bind once.** Write `onClick={() => (editing() ? save() : edit())}`, not `onClick={editing() ? save : edit}`.
+- Combine and split props with `merge(defaults, props)` and `omit(props, "class")`. `undefined` overrides in `merge`; it does not mean "skip".
+
+## Writes: batched, and never during computation
 
 ```tsx
 const [count, setCount] = createSignal(0);
-
-count();           // read (reactive)
-setCount(5);       // write (absolute)
-setCount(c => c + 1); // write (functional, preferred)
+setCount(1);
+count(); // still 0: the write is queued until the microtask
+flush();
+count(); // 1
 ```
 
-**Custom equality** — useful to avoid unnecessary updates:
-```tsx
-const [pos, setPos] = createSignal({ x: 0, y: 0 }, {
-  equals: (a, b) => a.x === b.x && a.y === b.y
-});
-```
-
----
-
-## The Destructuring Trap
-
-**Never destructure signals or props outside a reactive context.** This is the most common mistake from React developers.
-
-```tsx
-// WRONG — captures value at creation time, loses reactivity
-const { name } = props;
-const val = count(); // value snapshot, not reactive
-
-// CORRECT — access inside JSX or effects
-return <div>{props.name}</div>;
-return <div>{count()}</div>;
-```
-
-Props are accessed the same way — they're reactive objects, not plain values:
-
-```tsx
-// WRONG
-function Card({ title, onClick }) { ... }
-
-// CORRECT
-function Card(props) {
-  return <div onClick={props.onClick}>{props.title}</div>;
-}
-```
-
-If you need to pass a subset of props forward, use `splitProps`:
-
-```tsx
-function Button(props) {
-  const [local, rest] = splitProps(props, ["class", "children"]);
-  return <button class={local.class} {...rest}>{local.children}</button>;
-}
-```
-
----
+- Compute the next value from the updater (`setCount(c => c + 1)`), not from a read after a write.
+- Reserve `flush()` for tests and for code that must measure the DOM right after a write.
+- Do not write signals or stores in a component body, a memo or an effect's compute; dev builds throw. Write in event handlers, `onSettled` or an `action`. If the write only keeps two values in sync, derive one from the other.
 
 ## Memos
 
-Use `createMemo` for derived values that depend on signals. Solid automatically tracks dependencies — no dependency array needed.
+Use a plain function for cheap derivations. Use `createMemo` when the work is expensive, when many readers share it, when equality should stop propagation, or when the value is async. Memos compute eagerly; pass `{ lazy: true }` to defer until the first read.
+
+## Effects: compute, then apply
+
+`createEffect` takes two functions. The first tracks; the second performs the side effect, is untracked, and may return a cleanup.
 
 ```tsx
-const fullName = createMemo(() => `${firstName()} ${lastName()}`);
+createEffect(
+  () => props.roomId,
+  roomId => {
+    const socket = connect(roomId);
+    return () => socket.close();
+  }
+);
 ```
 
-- Memos are lazy (compute only when accessed) and cached
-- Use for expensive calculations, not simple expressions — `{count() * 2}` in JSX is fine without a memo
-- Memos must be pure (no side effects)
+- Read everything the effect depends on in compute and return it. A read in apply is not tracked.
+- Apply runs each time compute re-runs, even for an equal value. To skip unchanged values, read a memo in compute.
+- For setup and teardown at component level (the `onMount` case), use `onSettled(() => { ...; return cleanup; })`.
+- Effects are for the world outside Solid: DOM APIs, subscriptions, logging. Never use one to derive state or to fetch data for rendering.
 
----
+## Async data
 
-## Effects
-
-`createEffect` runs a side effect whenever its reactive dependencies change. Dependencies are tracked automatically.
+Any computation may return a Promise or an AsyncIterable. Reads of it suspend to the nearest `<Loading>`, and errors go to the nearest `<Errored>`.
 
 ```tsx
-createEffect(() => {
-  document.title = `${count()} items`;
+function UserPanel(props: { id: string }) {
+  const user = createMemo(() => fetchUser(props.id));
+  return (
+    <Errored fallback={(err, reset) => <button onClick={reset}>Retry: {String(err())}</button>}>
+      <Loading fallback={<p>Loading…</p>}>
+        <p class={{ stale: isPending(user) }}>{user().name}</p>
+      </Loading>
+    </Errored>
+  );
+}
+```
+
+- Read every reactive input **before the first `await`**. Later reads are not tracked.
+- Never wrap a reactive read in `try/catch`: "not ready" is delivered as a throw, and catching it breaks suspension.
+- `<Loading>` shows its fallback on first load and keeps the old content during a refetch. Show refetches with `isPending(() => x())`. Add `on={props.id}` when a new input should bring the fallback back.
+- Place `<Loading>` around the part that needs data, not around the page chrome.
+- `refresh(x)` re-asks quietly. Use `affects(x); refresh(x)` when the reload should read as pending.
+- For lists from a server, use `createProjection(() => fetchTodos(), [], { key: "id" })`. It reconciles by key, so unchanged rows keep their DOM.
+
+## Mutations
+
+Wrap an async mutation in `action` with a generator. Optimistic writes revert by themselves when the action settles, so a failure needs no manual rollback.
+
+```tsx
+const [todos, setTodos] = createOptimisticStore(() => fetchTodos(), [] as Todo[]);
+
+const addTodo = action(function* (todo: Todo) {
+  setTodos(list => {
+    list.push(todo);
+  });
+  yield saveTodo(todo);
+  refresh(todos);
 });
-
-// With cleanup
-createEffect(() => {
-  const id = setInterval(() => tick(), 1000);
-  return () => clearInterval(id); // cleanup runs before next effect
-});
 ```
 
-- Effects run **after** the DOM has updated
-- Don't use effects to synchronize state — that's what `createMemo` is for
-- Avoid setting signals inside effects without careful thought (infinite loops)
-
-**Escape hatches:**
-```tsx
-// untrack — read a signal without creating a dependency
-createEffect(() => {
-  const val = untrack(() => count()); // not tracked
-});
-
-// batch — combine multiple signal updates into one flush
-batch(() => {
-  setA(1);
-  setB(2);
-  // dependent effects run once, not twice
-});
-```
-
----
-
-## Control Flow Components
-
-Use Solid's built-in control flow components instead of JS expressions. They're optimized and maintain correct reactivity.
-
-### Show — conditional rendering
-```tsx
-<Show when={isLoggedIn()} fallback={<LoginPage />}>
-  <Dashboard />
-</Show>
-
-// Children function gives you the narrowed value (avoids null checks)
-<Show when={user()}>
-  {(user) => <Profile name={user().name} />}
-</Show>
-```
-
-### For — list rendering
-```tsx
-// For tracks by identity — efficient for dynamic lists
-<For each={items()} fallback={<Empty />}>
-  {(item, index) => <Item data={item} index={index()} />}
-</For>
-```
-
-> Use `<Index>` instead when the list is fixed-length but values change — it tracks by position.
-
-### Switch / Match — multi-branch
-```tsx
-<Switch fallback={<NotFound />}>
-  <Match when={status() === "loading"}><Spinner /></Match>
-  <Match when={status() === "error"}><Error msg={error()} /></Match>
-  <Match when={status() === "success"}><Data value={data()} /></Match>
-</Switch>
-```
-
-### Dynamic — dynamic component type
-```tsx
-<Dynamic component={componentMap[type()]} {...props} />
-```
-
-**Never use `.map()` directly in JSX for lists** — use `<For>`. It's not just style; `<For>` is DOM-efficient and won't unnecessarily recreate elements.
-
----
+Use `yield`, not `await`, for the async steps. For a "Saving…" label, write a `createOptimistic(false)` flag inside the action.
 
 ## Stores
 
-For nested or complex state, prefer `createStore` over multiple signals. Stores provide **fine-grained reactivity** at the property level.
+Use `createStore` for nested or list state. Setters receive a draft; mutate it. Reads are property accesses without a call, tracked per property.
 
 ```tsx
 const [state, setState] = createStore({
-  user: { name: "Alice", role: "admin" },
+  user: { name: "Alice" },
   todos: [{ id: 1, text: "Ship it", done: false }]
 });
 
-// Fine-grained path updates (only re-runs code reading that path)
-setState("user", "name", "Bob");
-setState("todos", 0, "done", true);
-
-// Batch with produce (from solid-js/store)
-setState(produce(s => {
+setState(s => {
   s.user.name = "Bob";
-  s.todos.push({ id: 2, text: "Done", done: true });
-}));
+  s.todos[0].done = true;
+});
+
+// Returning a value replaces shallowly: useful to filter
+setState(s => {
+  s.todos = s.todos.filter(t => !t.done);
+});
 ```
 
-Access store values directly (no function call needed):
-```tsx
-return <div>{state.user.name}</div>; // reactive, no ()
-```
+Serialize with `snapshot(state)`.
 
----
+## Control flow
 
-## Async Data: createResource
+| Need | Use | Callback receives |
+|---|---|---|
+| List of entities | `<For each={xs()}>` | raw item, index accessor |
+| List of primitives or positional slots | `<For each={xs()} keyed={false}>` | item accessor, plain index |
+| Refetched objects with stable ids | `<For each={xs()} keyed={x => x.id}>` | item accessor, index accessor |
+| N times | `<Repeat count={n()}>` | plain index |
+| Condition | `<Show when={user()}>{u => u().name}</Show>` | narrowed accessor (raw value with `keyed`) |
+| Several branches | `<Switch>` / `<Match when>` | same as `<Show>` |
+| Order of sibling `<Loading>`s | `<Reveal>` | none |
+| Component chosen at runtime | `dynamic(() => ...)` from `@solidjs/web` | none |
 
-```tsx
-const [data, { mutate, refetch }] = createResource(
-  () => userId(), // reactive source — re-fetches when userId changes
-  async (id) => fetch(`/api/user/${id}`).then(r => r.json())
-);
-
-return (
-  <Suspense fallback={<Spinner />}>
-    <Show when={data.error} fallback={<Profile user={data()} />}>
-      <Error message={data.error.message} />
-    </Show>
-  </Suspense>
-);
-```
-
-- `data.loading` — boolean
-- `data.error` — error if thrown
-- `mutate(val)` — update locally without refetching (optimistic updates)
-- `refetch()` — force a new fetch
-
----
+Do not render lists with `.map()`: it recreates every row on each change.
 
 ## Context
 
-```tsx
-const ThemeContext = createContext<{ dark: Accessor<boolean>; toggle: () => void }>();
+The context object is its own provider. Without a default, `useContext` throws when the provider is missing, so a `useX` wrapper that rethrows adds nothing.
 
-export function ThemeProvider(props) {
+```tsx
+type Theme = { dark: Accessor<boolean>; toggle: () => void };
+const ThemeContext = createContext<Theme>();
+
+function ThemeProvider(props: ParentProps) {
   const [dark, setDark] = createSignal(false);
   return (
-    <ThemeContext.Provider value={{ dark, toggle: () => setDark(d => !d) }}>
+    <ThemeContext value={{ dark, toggle: () => setDark(d => !d) }}>
       {props.children}
-    </ThemeContext.Provider>
+    </ThemeContext>
   );
 }
-
-export const useTheme = () => {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error("useTheme must be used inside ThemeProvider");
-  return ctx;
-};
 ```
 
----
+Create app state inside a provider, not at module scope. On a server, module scope is shared by all requests, so one user's state can reach another.
 
-## Error Handling
+## DOM
 
-```tsx
-<ErrorBoundary fallback={(err, reset) => (
-  <div>
-    <p>Something went wrong: {err.message}</p>
-    <button onClick={reset}>Retry</button>
-  </div>
-)}>
-  <RiskyComponent />
-</ErrorBoundary>
-```
+- Classes: `class={["card", props.class, { active: isActive() }]}`. There is no `classList`, and hand-joined strings are unnecessary.
+- Refs are callbacks and compose: `ref={[autofocus, tooltip("Save")]}`. They replace `use:` directives. The element is not attached yet when a ref runs; measure in `onSettled`.
+- Attribute names are lowercase (`tabindex`), events are camelCase (`onClick`).
+- Inputs are not strictly controlled. Keep typed text in a draft signal through `onInput` and commit on `onChange` or submit. Use `defaultValue` for uncontrolled fields.
 
----
+## Reusable primitives
 
-## Composable Primitives (Custom Hooks Pattern)
-
-Unlike React hooks, Solid primitives can be called anywhere — no ordering rules. Compose them freely:
+Take accessors, own the cleanup, return accessors. There are no rules of hooks, but the call needs an owner: call it from a component, a memo or `createRoot`.
 
 ```tsx
-function useDebounced<T>(signal: Accessor<T>, delay: number): Accessor<T> {
-  const [debounced, setDebounced] = createSignal(signal());
-  createEffect(() => {
-    const t = setTimeout(() => setDebounced(() => signal()), delay);
-    return () => clearTimeout(t);
+function createNow(intervalMs: Accessor<number>): Accessor<number> {
+  const [now, setNow] = createSignal(Date.now());
+  createEffect(intervalMs, ms => {
+    const id = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(id);
   });
-  return debounced;
+  return now;
 }
 ```
 
----
+## Verify
 
-## Performance Notes
+- Lint with `eslint-plugin-solid/configs/v2`. It catches removed APIs, single-argument effects, accessors passed as props and writes in computations.
+- Run the dev build and fix every `[CODE]` diagnostic at its cause. Look the code up in the diagnostics skill named above.
+- In tests, call `flush()` between a write and its assertion, and create primitives inside `createRoot` or a rendered component.
 
-Solid is fast by default. Common over-optimizations to avoid:
-- Don't wrap simple expressions in `createMemo`
-- Don't use `<For keyed>` — `<For>` already tracks by reference identity
-- Don't use `createEffect` when `createMemo` does the job
+## Migrating from 1.x
 
-When you do need to optimize:
-- `untrack()` — prevent tracking in hot paths
-- `batch()` — batch multiple writes
-- `createStore` instead of signal-of-objects — keeps updates fine-grained
+Nothing in the left column exists in 2.x.
 
----
+| 1.x | 2.x |
+|---|---|
+| `solid-js/web`, `solid-js/store` | `@solidjs/web`, `solid-js` |
+| `vite-plugin-solid` | `@solidjs/vite-plugin` |
+| `createEffect(fn)`, `on(dep, fn)` | `createEffect(compute, apply)` |
+| `onMount` | `onSettled` |
+| `createResource`, `createAsync` | `createMemo(() => fetchX(id()))` or `createProjection` |
+| `resource.loading`, `resource.error` | `<Loading>` / `isPending`, `<Errored>` |
+| `Suspense`, `SuspenseList`, `ErrorBoundary` | `Loading`, `Reveal`, `Errored` |
+| `Index` | `<For keyed={false}>` |
+| `mergeProps`, `splitProps`, `unwrap` | `merge`, `omit`, `snapshot` |
+| `produce`, path setters, `createMutable` | draft setters |
+| `batch`, `startTransition`, `useTransition` | built in; `flush`, `action`, `isPending` |
+| `createSelector` | `createProjection` |
+| `<Ctx.Provider value>` | `<Ctx value>` |
+| `classList`, `use:x`, `on:x`, `attr:x` | `class` object or array, `ref`, `onX`, plain attribute |
 
-## Quick Checklist (for reviews)
+Renaming is not enough. Review every read that follows a write, every write inside a computation, and every `isPending` that replaced `.loading`: their timing changed. `isPending` reports a changing value, not every fetch.
 
-- [ ] Props accessed via `props.x`, not destructured in function params
-- [ ] Signals called as functions (`count()`) inside JSX/effects/memos
-- [ ] `<For>` used for lists, not `.map()`
-- [ ] `<Show>` for conditionals, not ternary operators with components
-- [ ] No `createEffect` used to synchronously derive state (use `createMemo`)
-- [ ] `createStore` used for nested/complex state
-- [ ] Cleanup returned from effects with subscriptions or timers
-- [ ] `splitProps` used when spreading props to DOM elements
+## Review checklist
+
+- [ ] No destructured props, and no reactive read at the top of a component or a flow callback
+- [ ] No `untrack` that only hides a diagnostic
+- [ ] Values passed as props, accessors passed to hooks
+- [ ] Effects have compute and apply, and return a cleanup for what they open
+- [ ] No effect that derives state or fetches render data
+- [ ] No write during computation, and no read that expects a write to be visible already
+- [ ] Async reads have a `<Loading>` and an `<Errored>` above them, and inputs are read before the first `await`
+- [ ] No per-user state at module scope
+- [ ] No 1.x API from the table above
