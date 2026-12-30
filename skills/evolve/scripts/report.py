@@ -1,10 +1,8 @@
-"""Validate an evolve report JSON and render it into a standalone HTML next to it."""
+"""The evolve report: its JSON contract and its standalone HTML."""
 
-import argparse
 import json
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 VIEWER = Path(__file__).resolve().parent.parent / "report" / "viewer.html"
@@ -126,40 +124,3 @@ def _text(v: object) -> bool:
 
 def _texts(v: object) -> bool:
     return isinstance(v, list) and all(_text(x) for x in v)
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("report", type=Path)
-    parser.add_argument("--open", action="store_true", help="open the HTML in the default browser")
-    args = parser.parse_args()
-
-    try:
-        report = json.loads(args.report.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
-        print(f"{args.report}: {e}", file=sys.stderr)
-        return 2
-    errors = validate(report)
-    if errors:
-        print(f"{args.report}: invalid report", file=sys.stderr)
-        for e in errors:
-            print(f"  {e}", file=sys.stderr)
-        return 1
-
-    out = args.report.resolve().with_suffix(".html")
-    tmp = out.with_suffix(".html.tmp")
-    tmp.write_text(render(report), encoding="utf-8")
-    tmp.replace(out)
-    print(out)
-    if args.open:
-        opener = "open" if sys.platform == "darwin" else "xdg-open"
-        try:
-            subprocess.run([opener, str(out)], check=False)
-        except OSError as e:
-            # Headless hosts have no opener; the report itself was written.
-            print(f"could not open the report: {e}", file=sys.stderr)
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

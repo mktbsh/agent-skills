@@ -22,7 +22,7 @@ Invoke `/evolve` to compare the current architecture with a first-principles des
 **Covers:**
 - Architecture vocabulary: module, interface, depth, seam, adapter, leverage, locality
 - Hot-spot scoping from git history and the deletion test
-- Report JSON validated by `scripts/render.py` and rendered into an HTML viewer with Mermaid before/after diagrams (diagrams load from a CDN; offline, their source is shown)
+- Report JSON validated by `scripts/evolve.py render` and rendered into an HTML viewer with Mermaid before/after diagrams (diagrams load from a CDN; offline, their source is shown)
 - Domain records: `CONTEXT.md` terms and ADRs with front matter
 - No dependency on other skills or plugins
 

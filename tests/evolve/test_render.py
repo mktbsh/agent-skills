@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[2] / "skills" / "evolve"
-RENDER = [sys.executable, str(SKILL / "scripts" / "render.py")]
+RENDER = [sys.executable, str(SKILL / "scripts" / "evolve.py"), "render"]
 EXAMPLE = json.loads(re.search(r"```json\n(.*?)```", (SKILL / "report" / "REPORT.md").read_text("utf-8"), re.S)[1])
 
 

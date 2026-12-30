@@ -1,6 +1,6 @@
 # Report JSON
 
-`scripts/render.py` validates this shape and rejects anything else. Run it inside the repository under review.
+`scripts/evolve.py render` validates this shape and rejects anything else. Run it inside the repository under review.
 
 ```json
 {

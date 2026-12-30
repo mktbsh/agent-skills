@@ -56,7 +56,7 @@ If the current design wins or no meaningful gap survives, skip the report and ex
 Write the candidates to `.context/evolve/<YYYYMMDD-HHMM>.json` in the worktree, in the shape [report/REPORT.md](report/REPORT.md) defines. Then run:
 
 ```sh
-python3 <this skill's dir>/scripts/render.py <json path> --open
+python3 <this skill's dir>/scripts/evolve.py render <json path> --open
 ```
 
 It validates the JSON, writes a sibling `.html` from [report/viewer.html](report/viewer.html), and opens it. Fix validation errors in the JSON. Never edit the generated HTML.
