@@ -10,11 +10,10 @@ from pathlib import Path
 VIEWER = Path(__file__).resolve().parent.parent / "report" / "viewer.html"
 PLACEHOLDER = "/*REPORT_JSON*/"
 STRENGTHS = {"strong", "worth-exploring", "speculative"}
-DEPENDENCIES = {"in-process", "local-substitutable", "ports-and-adapters", "mock"}
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DOUBLE_LABEL = re.compile(r"-\.[^\n|>]*[^\s.\-|>][^\n|>]*\.->[ \t]*\|")
 CANDIDATE_TEXT = ("title", "problem", "solution", "invariant", "tradeoff", "before", "after")
-CANDIDATE_KEYS = {"id", "strength", "dependency", "files", "wins", "adr", *CANDIDATE_TEXT}
+CANDIDATE_KEYS = {"id", "strength", "files", "wins", "adr", *CANDIDATE_TEXT}
 
 
 def validate(report: object) -> list[str]:
@@ -41,8 +40,6 @@ def validate(report: object) -> list[str]:
         ]
         if c.get("strength") not in STRENGTHS:
             errors.append(f"{at}.strength: one of {sorted(STRENGTHS)}")
-        if c.get("dependency") not in DEPENDENCIES:
-            errors.append(f"{at}.dependency: one of {sorted(DEPENDENCIES)}")
         for k in ("files", "wins"):
             v = c.get(k)
             if not isinstance(v, list) or not v or not all(_text(x) for x in v):

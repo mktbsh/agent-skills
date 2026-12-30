@@ -12,7 +12,6 @@
       "id": "collapse-order-intake",
       "title": "Collapse order intake into one module",
       "strength": "strong",
-      "dependency": "local-substitutable",
       "files": ["internal/http/orders.go", "internal/ordering/validate.go", "internal/ordering/price.go"],
       "invariant": "Every accepted order must use the same pricing rules across all entry points.",
       "tradeoff": "A pricing outage now blocks every intake path. Test that retries cannot duplicate orders.",
@@ -31,7 +30,6 @@
 | Field | Rule |
 |---|---|
 | `strength` | `strong`, `worth-exploring`, or `speculative` |
-| `dependency` | `in-process`, `local-substitutable`, `ports-and-adapters`, or `mock` (see VOCABULARY.md) |
 | `id` | lowercase slug, unique; `top.id` must name one |
 | `problem`, `solution` | one sentence each. `solution` says what moves where; no entry points or signatures, which step 4 designs |
 | `invariant`, `tradeoff` | State the requirement behind the design and a concrete downside or failure case with its mitigation. |
