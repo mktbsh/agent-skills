@@ -12,6 +12,7 @@ PLACEHOLDER = "/*REPORT_JSON*/"
 STRENGTHS = {"strong", "worth-exploring", "speculative"}
 DEPENDENCIES = {"in-process", "local-substitutable", "ports-and-adapters", "mock"}
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+DOUBLE_LABEL = re.compile(r"-\.[^\n|>]*[^\s.\-|>][^\n|>]*\.->[ \t]*\|")
 CANDIDATE_TEXT = ("title", "problem", "solution", "invariant", "tradeoff", "before", "after")
 CANDIDATE_KEYS = {"id", "strength", "dependency", "files", "wins", "adr", *CANDIDATE_TEXT}
 
@@ -33,6 +34,11 @@ def validate(report: object) -> list[str]:
             errors.append(f"{at}.id: lowercase slug required")
         ids.append(c.get("id"))
         errors += [f"{at}.{k}: required non-empty string" for k in CANDIDATE_TEXT if not _text(c.get(k))]
+        errors += [
+            f"{at}.{k}: a dotted arrow takes one label: write -.text.->, not -.leak.->|text|"
+            for k in ("before", "after")
+            if _text(c.get(k)) and DOUBLE_LABEL.search(c[k])
+        ]
         if c.get("strength") not in STRENGTHS:
             errors.append(f"{at}.strength: one of {sorted(STRENGTHS)}")
         if c.get("dependency") not in DEPENDENCIES:

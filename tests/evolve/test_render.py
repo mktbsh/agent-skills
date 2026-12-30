@@ -53,6 +53,15 @@ class RenderTest(unittest.TestCase):
         self.assert_rejected("candidates[0].tradeoff")
         self.assert_rejected("candidates[0].extra: unknown field")
 
+    def test_double_labelled_arrow_is_rejected(self):
+        # Mermaid failed on this line in a delivered report, and only the reader saw the error.
+        self.candidate["before"] = "flowchart LR\n  Runs -.leak.->|根拠が消えている| Refill"
+        self.assert_rejected("candidates[0].before: a dotted arrow takes one label")
+
+    def test_single_labelled_arrows_are_accepted(self):
+        self.candidate["before"] = "flowchart LR\n  A -.->|x| B\n  A -.x.-> B\n  A -.x.-> B -->|y| C\n  A -.-> B -.->|y| C"
+        self.assertEqual(self.render().returncode, 0)
+
     def test_duplicate_ids_are_rejected(self):
         self.report["candidates"].append(copy.deepcopy(self.candidate))
         self.assert_rejected("duplicate ids")
