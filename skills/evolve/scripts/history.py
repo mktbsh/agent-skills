@@ -160,7 +160,7 @@ class History:
         newest = {c.data["id"]: c for c in cs}
         undecided = [c for c in by_state["proposed"] if newest[c.data["id"]] is c]
         sections = [
-            ("Awaiting a verdict: record held or recurred", [x for c in by_state["landed"] for x in self._landing(c)]),
+            ("Awaiting a verdict: record held or recurred", ["\n".join(self._landing(c)) for c in by_state["landed"]]),
             ("Lost guards", [f"{c.key}: {c.last('landed')['guard']} is gone" for c in by_state["held"]
                              if not self._guard_present(c)]),
             ("Causes seen so far: reuse the slug when it fits", self._causes()),
@@ -194,12 +194,12 @@ class History:
         try:
             _git("merge-base", "--is-ancestor", last, "HEAD")
         except HistoryError:
-            return [*lines, f"  landing commit {last[:9]} is not in HEAD: unmerged, rebased or squashed"]
-        log = _git("log", "--format=%h %s", f"{last}..HEAD", "--", *paths).splitlines() if paths else []
-        lines += [f"  later change: {entry}" for entry in log[:8]]
+            return [*lines, f"  - landing commit {last[:9]} is not in HEAD: unmerged, rebased or squashed"]
+        log = _git("log", "--reverse", "--format=%h %s", f"{last}..HEAD", "--", *paths).splitlines() if paths else []
+        lines += [f"  - later change: {entry}" for entry in log[:8]]
         if len(log) > 8:
-            lines.append(f"  and {len(log) - 8} more")
-        return lines if log else [*lines, "  no later change to the cited files or the guard"]
+            lines.append(f"  - and {len(log) - 8} more recent")
+        return lines if log else [*lines, "  - no later change to the cited files or the guard"]
 
     def _causes(self) -> list[str]:
         groups = defaultdict(list)
