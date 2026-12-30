@@ -66,9 +66,33 @@ class RenderTest(unittest.TestCase):
         self.report["candidates"].append(copy.deepcopy(self.candidate))
         self.assert_rejected("duplicate ids")
 
-    def test_top_must_name_a_candidate(self):
-        self.report["top"]["id"] = "missing"
-        self.assert_rejected("top.id")
+    def add(self, id, **fields):
+        self.report["candidates"].append({**copy.deepcopy(self.candidate), "id": id, **fields})
+
+    def test_recommended_must_name_candidates(self):
+        self.report["recommended"]["ids"] = ["missing"]
+        self.assert_rejected("recommended.ids: required")
+
+    def test_recommended_set_contains_prerequisites_in_order(self):
+        first = self.candidate["id"]
+        self.add("next", requires=[first])
+        self.report["recommended"]["ids"] = ["next"]
+        self.assert_rejected(f"{first} must come before next")
+        self.report["recommended"]["ids"] = ["next", first]
+        self.assert_rejected(f"{first} must come before next")
+        self.report["recommended"]["ids"] = [first, "next"]
+        self.assertEqual(self.render().returncode, 0)
+
+    def test_recommended_set_has_no_conflicts_whichever_side_declares_them(self):
+        first = self.candidate["id"]
+        self.add("rival", conflicts=[first])
+        for ids in ([first, "rival"], ["rival", first]):
+            self.report["recommended"]["ids"] = ids
+            self.assert_rejected("conflicts with")
+
+    def test_relations_must_name_other_candidates(self):
+        self.candidate["requires"] = [self.candidate["id"]]
+        self.assert_rejected("candidates[0].requires")
 
 
 if __name__ == "__main__":

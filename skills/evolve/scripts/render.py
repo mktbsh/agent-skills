@@ -13,7 +13,7 @@ STRENGTHS = {"strong", "worth-exploring", "speculative"}
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DOUBLE_LABEL = re.compile(r"-\.[^\n|>]*[^\s.\-|>][^\n|>]*\.->[ \t]*\|")
 CANDIDATE_TEXT = ("title", "problem", "solution", "invariant", "tradeoff", "before", "after")
-CANDIDATE_KEYS = {"id", "strength", "files", "wins", "adr", *CANDIDATE_TEXT}
+CANDIDATE_KEYS = {"id", "strength", "files", "wins", "adr", "requires", "conflicts", *CANDIDATE_TEXT}
 
 
 def validate(report: object) -> list[str]:
@@ -50,11 +50,34 @@ def validate(report: object) -> list[str]:
     dupes = sorted({i for i in ids if isinstance(i, str) and ids.count(i) > 1})
     if dupes:
         errors.append(f"candidates: duplicate ids {dupes}")
-    top = report.get("top")
-    if not isinstance(top, dict) or not _text(top.get("why")):
-        errors.append("top.why: required non-empty string")
-    if not isinstance(top, dict) or top.get("id") not in ids:
-        errors.append("top.id: must name a candidate id")
+    return errors + _validate_relations(candidates, report.get("recommended"))
+
+
+def _validate_relations(candidates: list, recommended: object) -> list[str]:
+    errors = []
+    ids = {c["id"] for c in candidates if isinstance(c, dict) and _text(c.get("id"))}
+    requires, conflicts = {}, set()
+    for i, c in enumerate(candidates):
+        if not isinstance(c, dict) or not _text(c.get("id")):
+            continue
+        for k in ("requires", "conflicts"):
+            v = c.get(k, [])
+            if not _texts(v) or not set(v) <= ids - {c["id"]}:
+                errors.append(f"candidates[{i}].{k}: list of other candidate ids")
+            elif k == "requires":
+                requires[c["id"]] = v
+            else:
+                conflicts |= {frozenset((c["id"], other)) for other in v}
+    if not isinstance(recommended, dict) or not _text(recommended.get("why")):
+        errors.append("recommended.why: required non-empty string")
+    chosen = recommended.get("ids") if isinstance(recommended, dict) else None
+    if not _texts(chosen) or not chosen or len(set(chosen)) != len(chosen) or not set(chosen) <= ids:
+        return errors + ["recommended.ids: required non-empty list of distinct candidate ids"]
+    for i, chosen_id in enumerate(chosen):
+        errors += [f"recommended.ids: {r} must come before {chosen_id}, which requires it"
+                   for r in requires.get(chosen_id, []) if r not in chosen[:i]]
+        errors += [f"recommended.ids: {earlier} conflicts with {chosen_id}"
+                   for earlier in chosen[:i] if frozenset((earlier, chosen_id)) in conflicts]
     return errors
 
 
@@ -68,6 +91,10 @@ def render(report: dict) -> str:
 
 def _text(v: object) -> bool:
     return isinstance(v, str) and v.strip() != ""
+
+
+def _texts(v: object) -> bool:
+    return isinstance(v, list) and all(_text(x) for x in v)
 
 
 def main() -> int:
