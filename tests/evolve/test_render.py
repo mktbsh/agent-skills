@@ -47,6 +47,23 @@ class RenderTest(RepositoryTest):
             self.candidate["evidence"] = [{"at": at, "saw": "x"}]
             self.assert_rejected("candidates[0].evidence[0].at")
 
+    def test_evidence_is_a_file_inside_the_repository(self):
+        (self.dir.parent / "outside.go").write_text("x\n")
+        for at in ("internal/http:1", "../outside.go:1"):
+            self.candidate["evidence"] = [{"at": at, "saw": "x"}]
+            self.assert_rejected("candidates[0].evidence[0].at")
+
+    def test_commit_must_exist(self):
+        self.report["commit"] = "bogus"
+        self.assert_rejected("commit: bogus")
+
+    def test_wrong_types_are_named(self):
+        for field, value in (("strength", []), ("guard", {"kind": [], "what": "x"}), ("guard", "x"), ("wins", {})):
+            original = self.candidate[field]
+            self.candidate[field] = value
+            self.assert_rejected(f"candidates[0].{field}")
+            self.candidate[field] = original
+
     def test_evidence_survives_later_edits_and_covers_uncommitted_files(self):
         (self.dir / "internal/http/orders.go").unlink()
         self.write("new.go", "one\n")

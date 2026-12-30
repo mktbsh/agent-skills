@@ -39,7 +39,7 @@ def validate(report: object) -> list[str]:
             for k in ("before", "after")
             if _text(c.get(k)) and DOUBLE_LABEL.search(c[k])
         ]
-        if c.get("strength") not in STRENGTHS:
+        if not _text(c.get("strength")) or c["strength"] not in STRENGTHS:
             errors.append(f"{at}.strength: one of {sorted(STRENGTHS)}")
         if not _texts(c.get("wins")) or not c["wins"]:
             errors.append(f"{at}.wins: required non-empty list of strings")
@@ -48,7 +48,7 @@ def validate(report: object) -> list[str]:
                    if k in c and not _text(c[k])]
         guard = c.get("guard")
         if not isinstance(guard, dict) or guard.keys() != {"kind", "what"} or not _text(guard["what"]) \
-                or guard["kind"] not in GUARDS:
+                or not _text(guard["kind"]) or guard["kind"] not in GUARDS:
             errors.append(f"{at}.guard: must be {{\"kind\": one of {sorted(GUARDS)}, \"what\": \"...\"}}")
         errors += [f"{at}.{k}: unknown field" for k in sorted(c.keys() - CANDIDATE_KEYS)]
     dupes = sorted({i for i in ids if isinstance(i, str) and ids.count(i) > 1})
@@ -68,12 +68,17 @@ def _validate_evidence(evidence: object) -> list[str]:
         m = LOCATION.match(e["at"])
         if not m or not 1 <= int(m["start"]) <= int(m["end"] or m["start"]):
             errors.append(f"evidence[{i}].at: path:line or path:from-to required")
+        elif ".." in Path(m["path"]).parts:
+            errors.append(f"evidence[{i}].at: relative to the repository root, or absolute when outside it")
     return errors
 
 
 def missing_evidence(report: dict) -> list[str]:
     """Cited lines of a valid report that do not exist. Separate from validate: old reports outlive their code."""
     errors = []
+    has_commits = _git("rev-parse", "--verify", "--quiet", "HEAD") is not None
+    if has_commits and _git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{report['commit']}^{{commit}}") is None:
+        errors.append(f"commit: {report['commit']} is not a commit of this repository")
     for i, c in enumerate(report["candidates"]):
         for j, e in enumerate(c["evidence"]):
             m = LOCATION.match(e["at"])
@@ -89,7 +94,7 @@ def _line_count(path: str, commit: str) -> int:
         current = len((root / path).expanduser().read_bytes().splitlines())
     except OSError:
         current = 0
-    committed = _git("show", f"{commit}:{path}") if not commit.startswith("-") else None
+    committed = _git("cat-file", "blob", f"{commit}:{path}") if not commit.startswith("-") else None
     return max(current, len((committed or "").splitlines()))
 
 

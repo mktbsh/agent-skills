@@ -45,7 +45,7 @@
 | `verify` | the check that will show the improvement was delivered: what is run and what it must show |
 | `strength` | `strong`, `worth-exploring`, or `speculative` |
 | `id` | lowercase slug, unique |
-| `recommended` | the set to adopt together, in adoption order. It contains every prerequisite of its members, each before what needs it, and no conflicting pair. |
+| `recommended` | the set to adopt together, in adoption order, including candidates that still need an answer from the user. It contains every prerequisite of its members, each before what needs it, and no conflicting pair. |
 | `requires`, `conflicts` | optional lists of candidate ids. `requires`: cannot be adopted without them. `conflicts`: mutually exclusive; state it on either side. Mere ordering preference is neither. |
 | `problem`, `solution` | one sentence each. `solution` says what moves where; no entry points or signatures, which step 4 designs |
 | `invariant`, `tradeoff` | State the requirement behind the design and a concrete downside or failure case with its mitigation. |

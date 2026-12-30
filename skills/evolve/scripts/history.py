@@ -24,6 +24,16 @@ TRANSITIONS = {
     "held": {"landed", "held"},
     "recurred": {"landed", "held"},
 }
+# event -> the fields it must carry
+REQUIRED = {
+    "selected": (),
+    "rejected": ("note",),
+    "deferred": ("note", "until"),
+    "landed": ("commits",),
+    "held": ("note",),
+    "recurred": ("note",),
+}
+OPTIONS = {"commits": "--commit", "note": "--note", "until": "--until", "guard": "--guard"}
 DELIVERED = {"landed", "held", "recurred"}
 CHURN_WINDOW = "6 months ago"
 
@@ -57,15 +67,16 @@ class Candidate:
 class History:
     def __init__(self) -> None:
         self.root = Path(_git("rev-parse", "--show-toplevel"))
-        # Linked worktrees share one history, kept in the main worktree.
+        # Every worktree shares one history: in the main worktree, or in the git directory of a bare repository or
+        # a submodule, whose main worktree cannot be derived from it.
         common = Path(_git("rev-parse", "--path-format=absolute", "--git-common-dir"))
-        self.dir = (common.parent if common.name == ".git" else self.root) / ".context" / "evolve"
+        self.dir = common.parent / ".context" / "evolve" if common.name == ".git" else common / "evolve"
         self.ledger = self.dir / "ledger.jsonl"
         self.candidates: dict[str, Candidate] = {}
         self.unreadable: list[str] = []
         self.orphans: list[str] = []
         for path in sorted(self.dir.glob("*.json")):
-            if not RUN.match(path.stem):
+            if not RUN.match(path.stem) or not path.is_file():
                 continue
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
@@ -82,12 +93,16 @@ class History:
     def _replay(self) -> None:
         if not self.ledger.exists():
             return
-        for n, line in enumerate(self.ledger.read_text(encoding="utf-8").splitlines(), 1):
+        # Not splitlines(): a note may hold U+2028 and other characters it treats as line ends.
+        for n, line in enumerate(self.ledger.read_bytes().removesuffix(b"\n").split(b"\n"), 1):
             try:
                 event = json.loads(line)
                 key = event["candidate"]
                 if event["event"] not in TRANSITIONS:
                     raise ValueError(f"unknown event {event['event']}")
+                missing = [k for k in ("at", *REQUIRED[event["event"]]) if not event.get(k)]
+                if missing:
+                    raise ValueError(f"{event['event']} without {', '.join(missing)}")
                 candidate = self.candidates.get(key)
                 if candidate is None:
                     self.orphans.append(f"{key}: {event['event']}")
@@ -125,22 +140,20 @@ class History:
             raise HistoryError(f"{key}: no such candidate; use <run>/<id>")
         if candidate.state not in TRANSITIONS[event]:
             raise HistoryError(f"{key}: {event} cannot follow {candidate.state}")
-        needs_guard = event == "landed" and candidate.data["guard"]["kind"] != "none"
-        required = {
-            "--commit": event == "landed" and not commits,
-            "--guard": needs_guard and not guard,
-            "--note": event in {"rejected", "deferred", "held", "recurred"} and not note,
-            "--until": event == "deferred" and not until,
-        }
-        missing = [name for name, is_missing in required.items() if is_missing]
+        fields = {"commits": commits, "guard": guard, "note": note, "until": until}
+        required = [*REQUIRED[event]]
+        if event == "landed" and candidate.data["guard"]["kind"] != "none":
+            required.append("guard")
+        missing = [OPTIONS[k] for k in required if not fields[k]]
         if missing:
             raise HistoryError(f"{event} requires {', '.join(missing)}")
         shas = [_git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{c}^{{commit}}") for c in commits]
+        if guard and (Path(guard).is_absolute() or ".." in Path(guard).parts):
+            raise HistoryError(f"--guard {guard}: must be a path inside the repository, relative to its root")
         if guard and not (self.root / guard).is_file():
             raise HistoryError(f"--guard {guard}: no such file under {self.root}")
         now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
-        entry = {"at": now, "candidate": key, "event": event, "commits": shas, "guard": guard, "note": note,
-                 "until": until, "delegated": delegated}
+        entry = {"at": now, "candidate": key, "event": event, **fields, "commits": shas, "delegated": delegated}
         entry = {k: v for k, v in entry.items() if v}
         # One O_APPEND write per event, so parallel worktrees cannot interleave lines.
         fd = os.open(self.ledger, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
@@ -151,14 +164,14 @@ class History:
         return entry
 
     def brief(self) -> str:
-        """Facts for the next run. Names earlier candidates and causes, never their solutions."""
-        cs = list(self.candidates.values())
+        """Facts for the next run: earlier ids, causes and outcomes, without the text of the solutions."""
+        self.dir.mkdir(parents=True, exist_ok=True)
+        # A later proposal under the same id replaces an earlier one that never landed.
+        newest = {c.data["id"]: c for c in self.candidates.values()}
         by_state = defaultdict(list)
-        for c in cs:
-            by_state[c.state].append(c)
-        # A later proposal under the same id replaces an earlier undecided one.
-        newest = {c.data["id"]: c for c in cs}
-        undecided = [c for c in by_state["proposed"] if newest[c.data["id"]] is c]
+        for c in self.candidates.values():
+            if c.state in DELIVERED or newest[c.data["id"]] is c:
+                by_state[c.state].append(c)
         sections = [
             ("Awaiting a verdict: record held or recurred", ["\n".join(self._landing(c)) for c in by_state["landed"]]),
             ("Lost guards", [f"{c.key}: {c.last('landed')['guard']} is gone" for c in by_state["held"]
@@ -168,7 +181,7 @@ class History:
             ("Selected, not landed", [f"{c.key} [{c.data['cause']}]" for c in by_state["selected"]]),
             ("Deferred", [f"{c.key} [{c.data['cause']}] until: {c.last('deferred')['until']}"
                           for c in by_state["deferred"]]),
-            ("Undecided", [f"{c.key} [{c.data['cause']}]" for c in undecided]),
+            ("Undecided", [f"{c.key} [{c.data['cause']}]" for c in by_state["proposed"]]),
             ("Rejected", [f"{c.key}: {c.last('rejected')['note']}" for c in by_state["rejected"]]),
             ("Changed often, never cited", self._unexplored()),
             ("Reports not in the current format: read them once yourself", self.unreadable),
@@ -192,10 +205,10 @@ class History:
         last = landed["commits"][-1]
         paths = [p for p in [*c.files, *([guard] if guard else [])] if not p.startswith(("/", "~"))]
         try:
-            _git("merge-base", "--is-ancestor", last, "HEAD")
+            self._git("merge-base", "--is-ancestor", last, "HEAD")
         except HistoryError:
             return [*lines, f"  - landing commit {last[:9]} is not in HEAD: unmerged, rebased or squashed"]
-        log = _git("log", "--reverse", "--format=%h %s", f"{last}..HEAD", "--", *paths).splitlines() if paths else []
+        log = self._git("log", "--reverse", "--format=%h %s", f"{last}..HEAD", "--", *paths).splitlines() if paths else []
         lines += [f"  - later change: {entry}" for entry in log[:8]]
         if len(log) > 8:
             lines.append(f"  - and {len(log) - 8} more recent")
@@ -219,30 +232,29 @@ class History:
         return [f"{f}: {', '.join(sorted(r))}" for f, r in sorted(runs.items(), key=lambda x: -len(x[1])) if len(r) > 1]
 
     def _unexplored(self) -> list[str]:
-        cited = {str(Path(f).parent) for c in self.candidates.values() for f in c.files}
-        if not cited:
+        cited = {f for c in self.candidates.values() for f in c.files}
+        if not cited or not self._git("rev-list", "--all", "--max-count=1"):
             return []
-        churn = Counter()
-        for commit in _git("log", f"--since={CHURN_WINDOW}", "--format=%x00", "--name-only").split("\0"):
-            churn.update({str(Path(f).parent) for f in commit.splitlines() if f})
-        dirs = [(d, n) for d, n in churn.most_common() if d != "." and d not in cited and (self.root / d).is_dir()]
-        return [f"{d}: {n} commits" for d, n in dirs[:8]]
+        churn = Counter(self._git("log", f"--since={CHURN_WINDOW}", "--format=", "--name-only").splitlines())
+        files = [(f, n) for f, n in churn.most_common() if f and f not in cited and (self.root / f).is_file()]
+        return [f"{f}: {n} commits" for f, n in files[:12]]
 
     def _score(self) -> str:
         cs = list(self.candidates.values())
-        delivered = [c for c in cs if c.state in DELIVERED]
-        held = sum(c.state == "held" for c in cs)
-        # A run costs the user one decision, however many candidates it settles.
-        decisions = {c.run for c in cs for e in c.events
+        states = Counter(c.state for c in cs)
+        decided = {c.run for c in cs for e in c.events
                      if e["event"] in {"selected", "rejected", "deferred"} and not e.get("delegated")}
-        rate = f"{held / len(decisions):.1f}" if decisions else "n/a"
-        return (f"runs: {len({c.run for c in cs})}, landed: {len(delivered)}, held: {held}, "
-                f"recurred: {sum(c.state == 'recurred' for c in cs)}, held per user decision: {rate}")
+        return (f"runs: {len({c.run for c in cs})} ({len(decided)} decided by the user), "
+                f"landed: {sum(states[s] for s in DELIVERED)}, of which held: {states['held']}, "
+                f"recurred: {states['recurred']}")
+
+    def _git(self, *args: str) -> str:
+        return _git("-C", str(self.root), *args)
 
 
 def _recurred(cs: list[Candidate]) -> bool:
-    return any(c.state == "recurred" for c in cs) or any(
-        a.state in DELIVERED and a.run < b.run for a in cs for b in cs)
+    # check() demands "recurs" exactly when a fix for the cause had landed before the report was rendered.
+    return any(c.state == "recurred" or "recurs" in c.data for c in cs)
 
 
 def _git(*args: str) -> str:

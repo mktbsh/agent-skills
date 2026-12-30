@@ -122,21 +122,76 @@ class HistoryTest(RepositoryTest):
             f.write("{broken\n")
         self.fails(self.evolve("brief"), "ledger.jsonl:2")
 
-    def test_delegated_choices_do_not_count_as_user_decisions(self):
+    def test_delegated_runs_do_not_count_as_user_decisions(self):
         self.rename("other")
         self.ok(self.render(SECOND))
-        self.land()
-        self.ok(self.record("held", "--note", "ok"))
+        self.ok(self.record("selected"))
         self.key = f"{SECOND}/other"
         self.ok(self.record("selected", "--delegated"))
-        self.assertIn("held per user decision: 1.0", self.brief())
+        self.assertIn("runs: 2 (1 decided by the user)", self.brief())
+
+    def test_brief_is_the_same_from_a_subdirectory(self):
+        self.land()
+        self.write("internal/http/orders.go", "changed\n")
+        self.git("commit", "-qam", "fix the discount again")
+        self.assertEqual(self.ok(self.evolve("brief", cwd=self.dir / "internal")), self.brief())
+
+    def test_notes_may_hold_any_text(self):
+        self.ok(self.record("rejected", "--note", "a\u2028b\u0085c\nd"))
+        self.brief()
+
+    def test_guard_must_be_inside_the_repository(self):
+        (self.dir.parent / "outside.go").write_text("x\n")
+        self.ok(self.record("selected"))
+        for guard in ("../outside.go", str(self.dir.parent / "outside.go")):
+            self.fails(self.record("landed", "--commit", "HEAD", "--guard", guard), "inside the repository")
+
+    def test_proposal_older_than_the_landing_is_not_a_recurrence(self):
+        self.rename("before-landing")
+        self.ok(self.render(SECOND))
+        self.land()
+        self.assertNotIn("RECURRING", self.brief())
+
+    def test_newer_run_of_the_same_id_replaces_an_open_one(self):
+        self.ok(self.record("deferred", "--note", "x", "--until", "y"))
+        self.ok(self.render(SECOND))
+        self.key = f"{SECOND}/{self.id}"
+        self.land()
+        self.assertNotIn("## Deferred", self.brief())
+
+    def test_repository_without_commits(self):
+        self.git("update-ref", "-d", "HEAD")
+        self.ok(self.render(FIRST))
+        self.brief()
+
+    def test_worktrees_of_a_bare_repository_share_the_history(self):
+        bare = self.dir.parent / "bare.git"
+        self.git("clone", "-q", "--bare", str(self.dir), str(bare))
+        places = set()
+        for name in ("a", "b"):
+            tree = self.dir.parent / name
+            self.git("-C", str(bare), "worktree", "add", "-q", str(tree), "-b", name)
+            places.add(self.ok(self.evolve("brief", cwd=tree)).splitlines()[0])
+        self.assertEqual(len(places), 1)
+
+    def test_damaged_files_are_reported_without_a_traceback(self):
+        ledger = self.store / "ledger.jsonl"
+        for damage in (b"\xff\n", b"[]\n", b'{"candidate": [], "event": "selected"}\n',
+                       f'{{"candidate": "{self.key}", "event": "rejected"}}\n'.encode()):
+            ledger.write_bytes(damage)
+            result = self.evolve("brief")
+            self.fails(result, "ledger.jsonl")
+            self.assertNotIn("Traceback", result.stderr)
+        ledger.unlink()
+        (self.store / "20260102-0000.json").mkdir()
+        self.brief()
 
     def test_brief_points_at_changed_areas_no_run_has_cited(self):
-        self.write("internal/billing/tax.go", "x\n")
+        self.write("internal/http/refunds.go", "x\n")
         self.commit()
         section = self.brief().split("## Changed often, never cited")[1]
-        self.assertIn("internal/billing", section)
-        self.assertNotIn("internal/http", section)
+        self.assertIn("internal/http/refunds.go", section)
+        self.assertNotIn("internal/http/orders.go", section)
 
     def test_events_of_a_missing_report_do_not_block_the_rest(self):
         self.ok(self.record("selected"))
