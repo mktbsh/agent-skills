@@ -1,22 +1,27 @@
 # Report JSON
 
-`scripts/render.py` validates this shape and rejects anything else.
+`scripts/render.py` validates this shape and rejects anything else. Run it inside the repository under review.
 
 ```json
 {
   "repo": "shop",
   "date": "2026-12-13",
+  "commit": "4f1c9e2",
   "scope": "internal/http and internal/ordering: 31 of the last 60 commits touch them",
   "candidates": [
     {
       "id": "collapse-order-intake",
       "title": "Collapse order intake into one module",
       "strength": "strong",
-      "files": ["internal/http/orders.go", "internal/ordering/validate.go", "internal/ordering/price.go"],
+      "evidence": [
+        { "at": "internal/http/orders.go:88", "saw": "The handler applies the discount before calling Validate." },
+        { "at": "internal/ordering/price.go:41-57", "saw": "The same discount rule, without the member exception." }
+      ],
       "invariant": "Every accepted order must use the same pricing rules across all entry points.",
       "tradeoff": "A pricing outage now blocks every intake path. Test that retries cannot duplicate orders.",
       "problem": "Intake is split across three shallow modules, and pricing leaks into the HTTP handler.",
       "solution": "Validation and pricing move inside one Order intake module; the handler only calls it.",
+      "verify": "The table test of discount cases passes through both entry points with one expected price.",
       "wins": ["locality: intake bugs land in one module", "delete 2 pass-through modules"],
       "before": "flowchart LR\n  Handler --> Validate --> Price\n  Handler -.leak.-> Price",
       "after": "flowchart LR\n  Handler --> Intake[\"Order intake\"]",
@@ -29,6 +34,9 @@
 
 | Field | Rule |
 |---|---|
+| `commit` | the revision you examined; `git rev-parse HEAD` |
+| `evidence` | the observations that decide the case, not every file touched. `at` is `path:line` or `path:from-to`, relative to the repository root, and must exist at `commit` or in the working tree. Use an absolute path for a file outside the repository. |
+| `verify` | the check that will show the improvement was delivered: what is run and what it must show |
 | `strength` | `strong`, `worth-exploring`, or `speculative` |
 | `id` | lowercase slug, unique |
 | `recommended` | the set to adopt together, in adoption order. It contains every prerequisite of its members, each before what needs it, and no conflicting pair. |

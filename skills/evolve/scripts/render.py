@@ -11,15 +11,16 @@ VIEWER = Path(__file__).resolve().parent.parent / "report" / "viewer.html"
 PLACEHOLDER = "/*REPORT_JSON*/"
 STRENGTHS = {"strong", "worth-exploring", "speculative"}
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+LOCATION = re.compile(r"^(?P<path>.+?):(?P<start>\d+)(?:-(?P<end>\d+))?$")
 DOUBLE_LABEL = re.compile(r"-\.[^\n|>]*[^\s.\-|>][^\n|>]*\.->[ \t]*\|")
-CANDIDATE_TEXT = ("title", "problem", "solution", "invariant", "tradeoff", "before", "after")
-CANDIDATE_KEYS = {"id", "strength", "files", "wins", "adr", "requires", "conflicts", *CANDIDATE_TEXT}
+CANDIDATE_TEXT = ("title", "problem", "solution", "invariant", "tradeoff", "verify", "before", "after")
+CANDIDATE_KEYS = {"id", "strength", "evidence", "wins", "adr", "requires", "conflicts", *CANDIDATE_TEXT}
 
 
 def validate(report: object) -> list[str]:
     if not isinstance(report, dict):
         return ["top level must be an object"]
-    errors = [f"{k}: required non-empty string" for k in ("repo", "date", "scope") if not _text(report.get(k))]
+    errors = [f"{k}: required non-empty string" for k in ("repo", "date", "commit", "scope") if not _text(report.get(k))]
     candidates = report.get("candidates")
     if not isinstance(candidates, list) or not candidates:
         return errors + ["candidates: required non-empty list"]
@@ -40,10 +41,9 @@ def validate(report: object) -> list[str]:
         ]
         if c.get("strength") not in STRENGTHS:
             errors.append(f"{at}.strength: one of {sorted(STRENGTHS)}")
-        for k in ("files", "wins"):
-            v = c.get(k)
-            if not isinstance(v, list) or not v or not all(_text(x) for x in v):
-                errors.append(f"{at}.{k}: required non-empty list of strings")
+        if not _texts(c.get("wins")) or not c["wins"]:
+            errors.append(f"{at}.wins: required non-empty list of strings")
+        errors += [f"{at}.{e}" for e in _validate_evidence(c.get("evidence"), report.get("commit"))]
         if "adr" in c and not _text(c["adr"]):
             errors.append(f"{at}.adr: non-empty string when present")
         errors += [f"{at}.{k}: unknown field" for k in sorted(c.keys() - CANDIDATE_KEYS)]
@@ -51,6 +51,37 @@ def validate(report: object) -> list[str]:
     if dupes:
         errors.append(f"candidates: duplicate ids {dupes}")
     return errors + _validate_relations(candidates, report.get("recommended"))
+
+
+def _validate_evidence(evidence: object, commit: object) -> list[str]:
+    if not isinstance(evidence, list) or not evidence:
+        return ["evidence: required non-empty list"]
+    errors = []
+    for i, e in enumerate(evidence):
+        if not isinstance(e, dict) or e.keys() != {"at", "saw"} or not _text(e["at"]) or not _text(e["saw"]):
+            errors.append(f'evidence[{i}]: must be {{"at": "path:line", "saw": "..."}}')
+            continue
+        m = LOCATION.match(e["at"])
+        if not m or not 1 <= int(m["start"]) <= int(m["end"] or m["start"]):
+            errors.append(f"evidence[{i}].at: path:line or path:from-to required")
+        elif int(m["end"] or m["start"]) > _line_count(m["path"], commit):
+            errors.append(f"evidence[{i}].at: {e['at']} does not exist at {commit} or in the working tree")
+    return errors
+
+
+def _line_count(path: str, commit: object) -> int:
+    root = Path(_git("rev-parse", "--show-toplevel") or ".")
+    try:
+        current = len((root / path).expanduser().read_bytes().splitlines())
+    except OSError:
+        current = 0
+    committed = _git("show", f"{commit}:{path}") if _text(commit) and not str(commit).startswith("-") else None
+    return max(current, len((committed or "").splitlines()))
+
+
+def _git(*args: str) -> str | None:
+    result = subprocess.run(["git", *args], capture_output=True, text=True, errors="replace", check=False)
+    return result.stdout.rstrip("\n") if result.returncode == 0 else None
 
 
 def _validate_relations(candidates: list, recommended: object) -> list[str]:

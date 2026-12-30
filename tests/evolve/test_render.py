@@ -21,6 +21,23 @@ class RenderTest(unittest.TestCase):
         self.dir = Path(tmp.name).resolve()
         self.report = copy.deepcopy(EXAMPLE)
         self.candidate = self.report["candidates"][0]
+        self.git("init", "-q")
+        for evidence in self.candidate["evidence"]:
+            self.write(evidence["at"].split(":")[0], "line\n" * 100)
+        self.report["commit"] = self.commit()
+
+    def git(self, *args):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+        return subprocess.run(["git", *identity, *args], cwd=self.dir, check=True, capture_output=True, text=True).stdout.strip()
+
+    def write(self, path, text):
+        (self.dir / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.dir / path).write_text(text, "utf-8")
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "change")
+        return self.git("rev-parse", "HEAD")
 
     def render(self):
         path = self.dir / "20261230-1200.json"
@@ -60,6 +77,17 @@ class RenderTest(unittest.TestCase):
 
     def test_single_labelled_arrows_are_accepted(self):
         self.candidate["before"] = "flowchart LR\n  A -.->|x| B\n  A -.x.-> B\n  A -.x.-> B -->|y| C\n  A -.-> B -.->|y| C"
+        self.assertEqual(self.render().returncode, 0)
+
+    def test_evidence_must_point_at_existing_lines(self):
+        for at in ("internal/http/orders.go", "internal/http/orders.go:101", "missing.go:1", "internal/http/orders.go:9-3"):
+            self.candidate["evidence"] = [{"at": at, "saw": "x"}]
+            self.assert_rejected("candidates[0].evidence[0].at")
+
+    def test_evidence_survives_later_edits_and_covers_uncommitted_files(self):
+        (self.dir / "internal/http/orders.go").unlink()
+        self.write("new.go", "one\n")
+        self.candidate["evidence"].append({"at": "new.go:1", "saw": "x"})
         self.assertEqual(self.render().returncode, 0)
 
     def test_duplicate_ids_are_rejected(self):
