@@ -17,12 +17,13 @@ Best practices for writing, reviewing and migrating SolidJS 2.x code. Solid 1.x 
 
 ### [evolve](./skills/evolve/)
 
-Invoke `/evolve` to compare the current architecture with a first-principles design. Review the visual report and select one, several or all recommendations for an implementation plan. Grilling is opt-in.
+Invoke `/evolve` to compare the current architecture with a first-principles design. Review the visual report and select one, several or all recommendations for an implementation plan. Outcomes are remembered per repository, so later runs check whether earlier changes held and go after causes that return. `/evolve loop` also implements and commits locally, round after round, until a stop condition. Grilling is opt-in.
 
 **Covers:**
 - Architecture vocabulary: module, interface, depth, seam, adapter, leverage, locality
 - Hot-spot scoping from git history and the deletion test
 - Report JSON validated by `scripts/evolve.py render` and rendered into an HTML viewer with Mermaid before/after diagrams (diagrams load from a CDN; offline, their source is shown)
+- Run history in `.context/evolve/`: immutable reports, an append-only ledger, and `scripts/evolve.py brief` to start the next run from them
 - Domain records: `CONTEXT.md` terms and ADRs with front matter
 - No dependency on other skills or plugins
 

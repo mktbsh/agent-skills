@@ -1,4 +1,4 @@
-"""Contract tests for the evolve report. Run: python3 -m unittest discover -s tests/evolve"""
+"""Contract tests for the evolve report. Run: tests/evolve/run.sh"""
 
 import copy
 import unittest
