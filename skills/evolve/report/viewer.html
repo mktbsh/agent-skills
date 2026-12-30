@@ -30,11 +30,14 @@
   .badge.strong { color: var(--strong); border-color: var(--strong); }
   .badge.worth-exploring { color: var(--explore); border-color: var(--explore); }
   .badge.speculative { color: var(--speculative); border-color: var(--speculative); }
-  .files { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); margin: 0 0 14px; padding: 0; list-style: none; overflow-wrap: anywhere; }
+  .evidence code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); }
+  .evidence { font-size: 13px; color: var(--muted); margin: 0 0 14px; padding: 0; list-style: none; overflow-wrap: anywhere; }
   .diagrams { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
   @media (max-width: 720px) { .diagrams { grid-template-columns: 1fr; } }
   figure { margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
   figcaption { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 6px; }
+  .top ol { margin: 0; padding-left: 22px; }
+  dd a { color: inherit; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
   dt { color: var(--muted); font-size: 13px; }
   dd { margin: 0; }
@@ -64,13 +67,15 @@
 
   document.title = `Evolve: ${report.repo}`;
   document.getElementById("repo").textContent = report.repo;
-  document.getElementById("meta").textContent = `${report.date} · ${report.scope}`;
+  document.getElementById("meta").textContent = `${report.date} · ${report.commit.slice(0, 12)} · ${report.scope}`;
 
-  const top = report.candidates.find((c) => c.id === report.top.id);
+  const link = (id) => el("a", { href: `#${id}`, textContent: report.candidates.find((c) => c.id === id).title });
+  const links = (ids) => el("ul", {}, ids.map((id) => el("li", {}, [link(id)])));
+
   document.getElementById("top").append(
-    el("h2", { textContent: "Top recommendation" }),
-    el("a", { href: `#${top.id}`, textContent: top.title }),
-    el("p", { textContent: report.top.why }),
+    el("h2", { textContent: "Recommended set, in order" }),
+    el("ol", {}, report.recommended.ids.map((id) => el("li", {}, [link(id)]))),
+    el("p", { textContent: report.recommended.why }),
   );
 
   const diagram = (caption, source) =>
@@ -82,15 +87,21 @@
     el("h3", { textContent: c.title }),
     el("div", { className: "badges" }, [
       el("span", { className: `badge ${c.strength}`, textContent: strengthLabel[c.strength] }),
-      el("span", { className: "badge", textContent: c.dependency }),
+      el("span", { className: "badge", textContent: c.cause }),
     ]),
-    el("ul", { className: "files" }, c.files.map((f) => el("li", { textContent: f }))),
+    el("ul", { className: "evidence" }, c.evidence.map((e) => el("li", {}, [el("code", { textContent: e.at }), ` ${e.saw}`]))),
     el("div", { className: "diagrams" }, [diagram("Before", c.before), diagram("After", c.after)]),
     el("dl", {}, [
-      ...(c.invariant ? row("Invariant", c.invariant) : []),
+      ...row("Invariant", c.invariant),
       ...row("Problem", c.problem),
       ...row("Solution", c.solution),
-      ...(c.tradeoff ? row("Trade-off", c.tradeoff) : []),
+      ...row("Trade-off", c.tradeoff),
+      ...(c.requires?.length ? row("Requires", links(c.requires)) : []),
+      ...(c.conflicts?.length ? row("Conflicts with", links(c.conflicts)) : []),
+      ...row("Verify", c.verify),
+      ...row("Guard", `${c.guard.kind}: ${c.guard.what}`),
+      ...(c.recurs ? row("Recurs because", c.recurs) : []),
+      ...(c.reopens ? row("Reopened because", c.reopens) : []),
       ...row("Wins", el("ul", {}, c.wins.map((w) => el("li", { textContent: w })))),
     ]),
     ...(c.adr ? [el("div", { className: "adr", textContent: c.adr })] : []),

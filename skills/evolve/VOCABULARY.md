@@ -30,7 +30,7 @@ Use these terms exactly. Do not substitute component, service, or unit for modul
 
 ## Dependency categories
 
-Classify a candidate's dependencies. The category decides how you test across the proposed seam.
+When designing a selected candidate, classify its dependencies. The category decides how you test across the proposed seam.
 
 | Category | Examples | Deepening |
 |---|---|---|
