@@ -1,66 +1,29 @@
 """Contract tests for the evolve report. Run: python3 -m unittest discover -s tests/evolve"""
 
 import copy
-import json
-import re
-import subprocess
-import sys
-import tempfile
 import unittest
-from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[2] / "skills" / "evolve"
-RENDER = [sys.executable, str(SKILL / "scripts" / "evolve.py"), "render"]
-EXAMPLE = json.loads(re.search(r"```json\n(.*?)```", (SKILL / "report" / "REPORT.md").read_text("utf-8"), re.S)[1])
+from fixture import RepositoryTest
 
 
-class RenderTest(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name).resolve()
-        self.report = copy.deepcopy(EXAMPLE)
-        self.candidate = self.report["candidates"][0]
-        self.git("init", "-q")
-        for evidence in self.candidate["evidence"]:
-            self.write(evidence["at"].split(":")[0], "line\n" * 100)
-        self.report["commit"] = self.commit()
-
-    def git(self, *args):
-        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
-        return subprocess.run(["git", *identity, *args], cwd=self.dir, check=True, capture_output=True, text=True).stdout.strip()
-
-    def write(self, path, text):
-        (self.dir / path).parent.mkdir(parents=True, exist_ok=True)
-        (self.dir / path).write_text(text, "utf-8")
-
-    def commit(self):
-        self.git("add", "-A")
-        self.git("commit", "-qm", "change")
-        return self.git("rev-parse", "HEAD")
-
-    def render(self):
-        path = self.dir / "20261230-1200.json"
-        path.write_text(json.dumps(self.report), "utf-8")
-        return subprocess.run([*RENDER, str(path)], capture_output=True, text=True, cwd=self.dir)
-
+class RenderTest(RepositoryTest):
     def assert_rejected(self, message):
         result = self.render()
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn(message, result.stderr)
-        self.assertFalse((self.dir / "20261230-1200.html").exists())
+        self.assertFalse((self.store / "20261230-1200.html").exists())
 
     def test_documented_example_renders(self):
         result = self.render()
         self.assertEqual(result.returncode, 0, result.stderr)
-        html = self.dir / "20261230-1200.html"
+        html = self.store / "20261230-1200.html"
         self.assertEqual(result.stdout.strip(), str(html))
         self.assertNotIn("/*REPORT_JSON*/", html.read_text("utf-8"))
 
     def test_report_text_cannot_close_the_data_script(self):
         self.candidate["title"] = "</script><script>alert(1)"
         self.assertEqual(self.render().returncode, 0)
-        self.assertNotIn("</script><script>alert(1)", (self.dir / "20261230-1200.html").read_text("utf-8"))
+        self.assertNotIn("</script><script>alert(1)", (self.store / "20261230-1200.html").read_text("utf-8"))
 
     def test_bad_fields_are_named(self):
         self.candidate["strength"] = "huge"

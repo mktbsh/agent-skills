@@ -7,12 +7,14 @@ from pathlib import Path
 
 VIEWER = Path(__file__).resolve().parent.parent / "report" / "viewer.html"
 PLACEHOLDER = "/*REPORT_JSON*/"
+GUARDS = {"structure", "type", "test", "lint", "none"}
 STRENGTHS = {"strong", "worth-exploring", "speculative"}
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LOCATION = re.compile(r"^(?P<path>.+?):(?P<start>\d+)(?:-(?P<end>\d+))?$")
 DOUBLE_LABEL = re.compile(r"-\.[^\n|>]*[^\s.\-|>][^\n|>]*\.->[ \t]*\|")
 CANDIDATE_TEXT = ("title", "problem", "solution", "invariant", "tradeoff", "verify", "before", "after")
-CANDIDATE_KEYS = {"id", "strength", "evidence", "wins", "adr", "requires", "conflicts", *CANDIDATE_TEXT}
+CANDIDATE_OPTIONAL_TEXT = ("adr", "recurs", "reopens")
+CANDIDATE_KEYS = {"id", "cause", "strength", "evidence", "guard", "wins", *CANDIDATE_OPTIONAL_TEXT, "requires", "conflicts", *CANDIDATE_TEXT}
 
 
 def validate(report: object) -> list[str]:
@@ -28,8 +30,8 @@ def validate(report: object) -> list[str]:
         if not isinstance(c, dict):
             errors.append(f"{at}: must be an object")
             continue
-        if not isinstance(c.get("id"), str) or not SLUG.match(c["id"]):
-            errors.append(f"{at}.id: lowercase slug required")
+        errors += [f"{at}.{k}: lowercase slug required" for k in ("id", "cause")
+                   if not isinstance(c.get(k), str) or not SLUG.match(c[k])]
         ids.append(c.get("id"))
         errors += [f"{at}.{k}: required non-empty string" for k in CANDIDATE_TEXT if not _text(c.get(k))]
         errors += [
@@ -41,9 +43,13 @@ def validate(report: object) -> list[str]:
             errors.append(f"{at}.strength: one of {sorted(STRENGTHS)}")
         if not _texts(c.get("wins")) or not c["wins"]:
             errors.append(f"{at}.wins: required non-empty list of strings")
-        errors += [f"{at}.{e}" for e in _validate_evidence(c.get("evidence"), report.get("commit"))]
-        if "adr" in c and not _text(c["adr"]):
-            errors.append(f"{at}.adr: non-empty string when present")
+        errors += [f"{at}.{e}" for e in _validate_evidence(c.get("evidence"))]
+        errors += [f"{at}.{k}: non-empty string when present" for k in CANDIDATE_OPTIONAL_TEXT
+                   if k in c and not _text(c[k])]
+        guard = c.get("guard")
+        if not isinstance(guard, dict) or guard.keys() != {"kind", "what"} or not _text(guard["what"]) \
+                or guard["kind"] not in GUARDS:
+            errors.append(f"{at}.guard: must be {{\"kind\": one of {sorted(GUARDS)}, \"what\": \"...\"}}")
         errors += [f"{at}.{k}: unknown field" for k in sorted(c.keys() - CANDIDATE_KEYS)]
     dupes = sorted({i for i in ids if isinstance(i, str) and ids.count(i) > 1})
     if dupes:
@@ -51,7 +57,7 @@ def validate(report: object) -> list[str]:
     return errors + _validate_relations(candidates, report.get("recommended"))
 
 
-def _validate_evidence(evidence: object, commit: object) -> list[str]:
+def _validate_evidence(evidence: object) -> list[str]:
     if not isinstance(evidence, list) or not evidence:
         return ["evidence: required non-empty list"]
     errors = []
@@ -62,18 +68,28 @@ def _validate_evidence(evidence: object, commit: object) -> list[str]:
         m = LOCATION.match(e["at"])
         if not m or not 1 <= int(m["start"]) <= int(m["end"] or m["start"]):
             errors.append(f"evidence[{i}].at: path:line or path:from-to required")
-        elif int(m["end"] or m["start"]) > _line_count(m["path"], commit):
-            errors.append(f"evidence[{i}].at: {e['at']} does not exist at {commit} or in the working tree")
     return errors
 
 
-def _line_count(path: str, commit: object) -> int:
+def missing_evidence(report: dict) -> list[str]:
+    """Cited lines of a valid report that do not exist. Separate from validate: old reports outlive their code."""
+    errors = []
+    for i, c in enumerate(report["candidates"]):
+        for j, e in enumerate(c["evidence"]):
+            m = LOCATION.match(e["at"])
+            if int(m["end"] or m["start"]) > _line_count(m["path"], report["commit"]):
+                errors.append(f"candidates[{i}].evidence[{j}].at: {e['at']} does not exist "
+                              f"at {report['commit']} or in the working tree")
+    return errors
+
+
+def _line_count(path: str, commit: str) -> int:
     root = Path(_git("rev-parse", "--show-toplevel") or ".")
     try:
         current = len((root / path).expanduser().read_bytes().splitlines())
     except OSError:
         current = 0
-    committed = _git("show", f"{commit}:{path}") if _text(commit) and not str(commit).startswith("-") else None
+    committed = _git("show", f"{commit}:{path}") if not commit.startswith("-") else None
     return max(current, len((committed or "").splitlines()))
 
 

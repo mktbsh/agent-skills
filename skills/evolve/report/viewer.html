@@ -87,6 +87,7 @@
     el("h3", { textContent: c.title }),
     el("div", { className: "badges" }, [
       el("span", { className: `badge ${c.strength}`, textContent: strengthLabel[c.strength] }),
+      el("span", { className: "badge", textContent: c.cause }),
     ]),
     el("ul", { className: "evidence" }, c.evidence.map((e) => el("li", {}, [el("code", { textContent: e.at }), ` ${e.saw}`]))),
     el("div", { className: "diagrams" }, [diagram("Before", c.before), diagram("After", c.after)]),
@@ -98,6 +99,9 @@
       ...(c.requires?.length ? row("Requires", links(c.requires)) : []),
       ...(c.conflicts?.length ? row("Conflicts with", links(c.conflicts)) : []),
       ...row("Verify", c.verify),
+      ...row("Guard", `${c.guard.kind}: ${c.guard.what}`),
+      ...(c.recurs ? row("Recurs because", c.recurs) : []),
+      ...(c.reopens ? row("Reopened because", c.reopens) : []),
       ...row("Wins", el("ul", {}, c.wins.map((w) => el("li", { textContent: w })))),
     ]),
     ...(c.adr ? [el("div", { className: "adr", textContent: c.adr })] : []),
