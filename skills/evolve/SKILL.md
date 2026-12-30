@@ -81,7 +81,7 @@ It validates the JSON against the code and the history, writes a sibling `.html`
 
 Give the absolute HTML path and summarize the recommended set, including dependencies and conflicts. Recommend at most one option per conflict. Accept one, several or all recommendations. Honor prior selections or delegation immediately. Otherwise ask once which to take forward.
 
-Record each answer: `evolve.py record selected|rejected|deferred <run>/<id>`. A rejection takes `--note <reason>`, a deferral also `--until <condition>`. Leave candidates the user did not mention undecided. Add `--delegated` when you chose under delegation.
+Record each answer: `evolve.py record selected|rejected|deferred <run>/<id>`. A rejection takes `--note <reason>`; a deferral takes `--note <reason>` and `--until <condition>`. Leave candidates the user did not mention undecided. Add `--delegated` when you chose under delegation.
 
 ## 4. Design and plan the selected changes
 

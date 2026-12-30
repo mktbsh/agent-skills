@@ -9,16 +9,16 @@ Run the full test suite. If it fails or cannot run, stop and say so. On the defa
 ## One round
 
 1. Follow SKILL.md steps 1 to 3 without `--open` and without asking. Examine the code as it is now, including what the previous round changed; do not reuse the previous report. Landings from this loop have seen no use yet, so leave their verdict to a later run, unless the cause is still there: that is `recurred`.
-2. Set aside each candidate that needs the user's decision (below) and everything that requires it. Record those as `deferred --delegated`, with the question as `--until`. Record the rest of the recommended set as `selected --delegated`. If nothing was selected, stop.
+2. Set aside each candidate that needs the user's decision (below) and everything that requires it. Record those as `deferred --delegated --note <why it needs the user> --until <the answer needed>`. Record the rest of the recommended set as `selected --delegated`. If nothing was selected, stop.
 3. Design it as in step 4, then implement it by the rules of step 5. Candidates with no shared files and no `requires` between them may run in parallel, one worktree each. Integrate and test them together before the next step.
 4. Have a fresh agent that wrote none of it look for a counterexample: the invariant, the failure path, callers left on the old path, a guard that passes on the original defect. Without subagents, do this yourself as a separate pass and say so in the report. Fix what it finds in separate commits.
-5. Record `landed` only when the full test suite, `verify` and the guard pass. If a candidate cannot get there, revert its commits, then record `deferred` with the reason and the condition that would unblock it.
+5. Record `landed` only when the full test suite, `verify` and the guard pass and you know of no regression, tested or not. If a candidate cannot get there, revert its commits, then record `deferred` with the reason as `--note` and the condition that would unblock it as `--until`.
 
 ## Stop
 
 Stop when any of these holds:
 
-- The round's own report has no `strong` candidate apart from those set aside.
+- The round found no `strong` candidate apart from those set aside. When it found none at all, it writes no report, as in SKILL.md step 2.
 - The round limit is reached.
 - A cause that already had a guard came back. The diagnosis is wrong, and another round would repeat it.
 
