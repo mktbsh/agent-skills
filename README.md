@@ -17,7 +17,7 @@ Best practices for writing, reviewing and migrating SolidJS 2.x code. Solid 1.x 
 
 ### [evolve](./skills/evolve/)
 
-Invoke `/evolve` to compare the current architecture with a first-principles design. Review the visual report and select one, several or all recommendations for an implementation plan. Outcomes are remembered per repository, so later runs check whether earlier changes held and go after causes that return. `/evolve loop` also implements and commits locally, round after round, until a stop condition. Grilling is opt-in.
+Invoke `/evolve` to compare the current architecture with a first-principles design. Review the visual report and select one, several or all recommendations for an implementation plan. It first checks whether the tests around the scope would catch a mistake, and puts repairing them ahead of the changes that rely on them. Outcomes are remembered per repository, so later runs check whether earlier changes held and go after causes that return. `/evolve loop` also implements and commits locally, round after round, until a stop condition. Grilling is opt-in.
 
 **Covers:**
 - Architecture vocabulary: module, interface, depth, seam, adapter, leverage, locality

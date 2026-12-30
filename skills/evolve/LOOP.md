@@ -4,7 +4,9 @@
 
 ## Before the first round
 
-Run the full test suite. If it fails or cannot run, stop and say so. On the default branch, create a branch such as `evolve/<scope>`; otherwise stay on the current one.
+Run the full test suite. If it fails or cannot run, stop and say so. Having no tests is a weak verification loop, not a reason to stop. On the default branch, create a branch such as `evolve/<scope>`; otherwise stay on the current one.
+
+A passing suite is not enough to implement unattended. When the check in SKILL.md step 1 finds the verification loop weak, the round selects only its repair and records the rest as `deferred --delegated --until <the loop passes the check>`. Design changes start in the round whose check passes. If the repair needs the user's decision or cannot land, stop.
 
 ## One round
 
@@ -20,6 +22,7 @@ Stop when any of these holds:
 
 - The round found no `strong` candidate apart from those set aside. When it found none at all, it writes no report, as in SKILL.md step 2.
 - The round limit is reached.
+- The verification loop is still weak after a round spent repairing it, or its repair is set aside.
 - A cause that already had a guard came back. The diagnosis is wrong, and another round would repeat it.
 
 ## What needs the user's decision
